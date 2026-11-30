@@ -8,6 +8,8 @@ export interface NfrItem {
   name: string;
   /** 用客戶語言怎麼問。 */
   ask: string;
+  /** 本質上是定性的項目（例如「重複送出可以接受嗎」）：目標可以用文字描述、不強制要有數字。 */
+  qualitative?: boolean;
 }
 
 export const DEFAULT_NFR_ITEMS: readonly NfrItem[] = [
@@ -17,9 +19,9 @@ export const DEFAULT_NFR_ITEMS: readonly NfrItem[] = [
   { name: "可用時間", ask: "一天或一年可以停機多久？" },
   { name: "資料量與年成長", ask: "現在多少筆，一年後多少？" },
   { name: "資料保存期間", ask: "資料要留多久，之後刪除或封存？" },
-  { name: "重複送出的容忍度", ask: "同一筆被送兩次（例如重複扣款），可以接受嗎？" },
-  { name: "對帳或一致性要求", ask: "哪些數字必須隨時一致，哪些可以晚一點？" },
-  { name: "資料遺失容忍度", ask: "萬一系統掛掉，最多可以丟多少資料？" },
+  { name: "重複送出的容忍度", ask: "同一筆被送兩次（例如重複扣款），可以接受嗎？", qualitative: true },
+  { name: "對帳或一致性要求", ask: "哪些數字必須隨時一致，哪些可以晚一點？", qualitative: true },
+  { name: "資料遺失容忍度", ask: "萬一系統掛掉，最多可以丟多少資料？", qualitative: true },
 ];
 
 export const NFR_SECTION = "非功能需求";
@@ -27,9 +29,10 @@ export const NFR_SOURCES: readonly string[] = ["客戶提供", "現有系統量�
 export const NFR_PENDING = "待客戶確認";
 export const NFR_NOT_APPLICABLE = "不適用";
 const MIN_REASON_CHARS = 4;
+const QUALITATIVE_VAGUE = /可能|視需要|視情況|看情況|再說|待定/;
 
 export interface NfrConfig {
-  nfrItems?: ReadonlyArray<{ name: string; ask?: string | undefined }> | undefined;
+  nfrItems?: ReadonlyArray<{ name: string; ask?: string | undefined; qualitative?: boolean | undefined }> | undefined;
   nfrRemoved?: ReadonlyArray<{ name: string; reason: string }> | undefined;
 }
 
@@ -37,7 +40,8 @@ export interface NfrConfig {
 export function resolveNfrItems(cfg: NfrConfig | null | undefined): { items: NfrItem[]; removed: Array<{ name: string; reason: string }> } {
   if (!cfg?.nfrItems) return { items: [...DEFAULT_NFR_ITEMS], removed: [] };
   const askOf = (name: string): string => DEFAULT_NFR_ITEMS.find((d) => d.name === name)?.ask ?? "";
-  return { items: cfg.nfrItems.map((i) => ({ name: i.name, ask: i.ask ?? askOf(i.name) })), removed: (cfg.nfrRemoved ?? []).map((r) => ({ name: r.name, reason: r.reason })) };
+  const qualOf = (name: string): boolean => DEFAULT_NFR_ITEMS.find((d) => d.name === name)?.qualitative === true;
+  return { items: cfg.nfrItems.map((i) => ({ name: i.name, ask: i.ask ?? askOf(i.name), ...((i.qualitative ?? qualOf(i.name)) ? { qualitative: true } : {}) })), removed: (cfg.nfrRemoved ?? []).map((r) => ({ name: r.name, reason: r.reason })) };
 }
 
 /** flow.json 的 nfrItems／nfrRemoved 是否合法：名稱不重複、移除的預設項目都有理由、沒有自相矛盾。 */
@@ -95,7 +99,10 @@ export function checkSaNonFunctional(text: string, items: readonly NfrItem[]): s
     else if (target.startsWith(NFR_NOT_APPLICABLE)) {
       if (target.replace(new RegExp(`^${NFR_NOT_APPLICABLE}[：:，,\\s]*`), "").replace(/\s/g, "").length < MIN_REASON_CHARS) out.push(`「${item.name}」寫了不適用：要寫理由（「${NFR_NOT_APPLICABLE}：理由」）`);
     } else if (target.includes(NFR_PENDING)) continue;
-    else if (!/\d/.test(target)) out.push(`「${item.name}」的目標要寫數字加單位（例如「3 秒內」），還沒有答案寫「${NFR_PENDING}」，不適用寫「${NFR_NOT_APPLICABLE}：理由」：${target.slice(0, 30)}`);
+    else if (item.qualitative === true && !/\d/.test(target)) {
+      if (target.replace(/\s/g, "").length < MIN_REASON_CHARS || QUALITATIVE_VAGUE.test(target)) out.push(`「${item.name}」的目標要用文字寫清楚確定的容忍程度（例如「可以接受，由後台人工補正」），不可只寫「可能」「視情況」：${target.slice(0, 30)}`);
+      else if (!NFR_SOURCES.some((s) => row.source.includes(s))) out.push(`「${item.name}」的依據要寫：${NFR_SOURCES.join("、")} 其中之一`);
+    } else if (!/\d/.test(target)) out.push(`「${item.name}」的目標要寫數字加單位（例如「3 秒內」），還沒有答案寫「${NFR_PENDING}」，不適用寫「${NFR_NOT_APPLICABLE}：理由」：${target.slice(0, 30)}`);
     else if (!NFR_SOURCES.some((s) => row.source.includes(s))) out.push(`「${item.name}」的依據要寫：${NFR_SOURCES.join("、")} 其中之一`);
   }
   return out;

@@ -131,7 +131,7 @@ export const ProjectFlowOverrideSchema = z
     /** 專案是否多模組並行（預設關）：開了才能宣告工作項目動到哪些模組，並對進行中的功能重疊給警告。 */
     multiModule: z.boolean().optional(),
     /** 高風險需求的非功能需求項目（沒設定就是預設 9 項）：可新增；移除預設項目要在 nfrRemoved 寫理由（顯示在交付摘要）。 */
-    nfrItems: z.array(z.object({ name: z.string().trim().min(1).max(20), ask: z.string().trim().min(1).max(100).optional() }).strict()).max(20).optional(),
+    nfrItems: z.array(z.object({ name: z.string().trim().min(1).max(20), ask: z.string().trim().min(1).max(100).optional(), qualitative: z.boolean().optional() }).strict()).max(20).optional(),
     nfrRemoved: z.array(z.object({ name: z.string().trim().min(1).max(20), reason: z.string().trim().min(1).max(200) }).strict()).max(20).optional(),
   })
   .strict();

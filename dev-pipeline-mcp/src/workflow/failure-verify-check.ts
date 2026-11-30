@@ -73,12 +73,27 @@ function testRefs(testText: string): TestRef[] {
   return out;
 }
 
+const NO_TEST_RE = /^\s*\*\*不需測試\s*[:：]?\s*\*\*\s*[:：]?\s*(.*)$/;
+const MIN_NO_TEST_REASON = 2;
+
+/** 「**不需測試：** API／情境 理由」：回傳該 SD 列是否已標記免測且寫了理由（需求編號版本的「不需測試」不受影響）。 */
+function markedNoTest(testText: string, n: FailureModeRow): boolean {
+  for (const line of testText.split(/\r\n|\r|\n/)) {
+    const text = clean(NO_TEST_RE.exec(line)?.[1]);
+    if (!text.startsWith(n.api.trim())) continue;
+    const rest = text.slice(n.api.trim().length).replace(/^\s*[／/｜|]\s*/, "");
+    const [scenario = "", ...reason] = rest.split(/\s+/);
+    if (scenarioKey(scenario) === scenarioKey(n.scenario) && reason.join("").length >= MIN_NO_TEST_REASON) return true;
+  }
+  return false;
+}
+
 export function checkFailureTests(testText: string, sdText: string): string[] {
   const need = required(sdText);
   if (need.length === 0) return [];
   const refs = testRefs(testText);
   const out: string[] = [];
-  for (const n of need) if (!refs.some((r) => sameRow(r, n))) out.push(`${nameOf(n)}沒有任何測試案例對應：在 test.md 的「## 測試：名稱」底下加「**${FAILURE_TEST_LABEL}：** ${n.api}／${scenarioKey(n.scenario)}」`);
+  for (const n of need) if (!refs.some((r) => sameRow(r, n)) && !markedNoTest(testText, n)) out.push(`${nameOf(n)}沒有任何測試案例對應：在 test.md 的「## 測試：名稱」底下加「**${FAILURE_TEST_LABEL}：** ${n.api}／${scenarioKey(n.scenario)}」；真的無法測試就寫「**不需測試：** ${n.api}／${scenarioKey(n.scenario)} 理由」`);
   const all = parseFailureModes(sdText);
   for (const r of refs) if (!all.some((a) => sameRow(r, a))) out.push(`測試「${r.test}」對應的失敗模式「${r.raw}」不在 SD 的失敗模式表裡（格式「API／情境」，名稱要與 SD 一致）`);
   return out;

@@ -167,3 +167,26 @@ test("SA 交件警告：寫了待客戶確認、但 sa-notes.md 沒有提到該�
   assert.deepEqual(await nfrPendingWarnings(dir, proj), []);
   assert.deepEqual(await nfrPendingWarnings(await saDir(SECTION.replace("待客戶確認", "5 分鐘內")), proj), [], "沒有待客戶確認的項目就沒有警告");
 });
+
+// 放寬：定性項目（重複送出、對帳一致性、資料遺失容忍度）目標可以用文字，不強制有數字。
+test("定性項目：文字目標通過；太短或模糊字眼、缺依據仍被擋；數字型項目仍要數字", () => {
+  const sec = (name, target, source) => SA(SECTION.replace(FULL_ROWS.find((r) => r.startsWith(`| ${name} `)), row(name, target, source)));
+  const run = (name, target, source = "客戶提供") => checkSaNonFunctional(sec(name, target, source), DEFAULT_NFR_ITEMS).join("\n");
+  assert.equal(run("重複送出的容忍度", "不可接受，必須擋下重複扣款"), "");
+  assert.equal(run("對帳或一致性要求", "每日對帳，差異由人工補正"), "");
+  assert.equal(run("資料遺失容忍度", "不可遺失，需即時備援"), "");
+  assert.match(run("重複送出的容忍度", "可能可以"), /重複送出的容忍度.*確定的容忍程度/);
+  assert.match(run("重複送出的容忍度", "短"), /確定的容忍程度/);
+  assert.match(run("重複送出的容忍度", "不可接受，必須擋下", "我猜的"), /依據要寫/);
+  assert.match(run("回應時間", "越快越好"), /回應時間.*數字加單位/);
+});
+
+test("定性旗標：預設三項帶旗標；flow.json 可替自訂項目標示 qualitative", () => {
+  assert.deepEqual(DEFAULT_NFR_ITEMS.filter((i) => i.qualitative).map((i) => i.name), ["重複送出的容忍度", "對帳或一致性要求", "資料遺失容忍度"]);
+  const cfg = { nfrItems: [{ name: "回應時間" }, { name: "資料外洩處理", qualitative: true }], nfrRemoved: removedAllBut(["回應時間"]) };
+  assert.equal(parseProjectFlowOverride({ schemaVersion: 1, ...cfg }).ok, true);
+  const items = resolveNfrItems(cfg).items;
+  assert.equal(items[0].qualitative, undefined);
+  assert.equal(items[1].qualitative, true);
+  assert.match(nfrPromptSection(DEFAULT_NFR_ITEMS), /定性項目.*重複送出的容忍度/);
+});

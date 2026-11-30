@@ -89,3 +89,14 @@ test("測試師交件：高風險缺失敗模式測試被擋；一般需求不�
   const good = await mkDir("tester", "test.md", `\n${TEST_OK.replace("![畫面](evidence/a.png)\n", "")}`);
   assert.deepEqual(await probs(good, "tester"), []);
 });
+
+// 放寬：真的無法測試的失敗模式，可用「**不需測試：** API／情境 理由」免測。
+test("測試師：失敗模式寫了不需測試加理由可免測；沒寫理由、情境不符仍被擋；需求編號版本不受影響", () => {
+  const base = "## 測試：逾時\n**對應失敗模式：** POST /login／逾時\n";
+  assert.equal(tests(`${base}**不需測試：** POST /login／重複請求 由 DB 唯一約束保證，無法在測試環境重現\n`), "");
+  assert.match(tests(`${base}**不需測試：** POST /login／重複請求\n`), /「重複請求」沒有任何測試案例對應/);
+  assert.match(tests(`${base}**不需測試：** POST /login／並行衝突 理由寫在這裡\n`), /「重複請求」沒有任何測試案例對應/);
+  assert.match(tests(`${base}**不需測試：** R2 不需要\n`), /「重複請求」沒有任何測試案例對應/);
+  assert.match(tests(base), /不需測試：\*\* POST \/login／重複請求 理由/);
+  assert.ok(highRiskPromptSection("tester").length <= MAX_SECTION_CHARS);
+});
