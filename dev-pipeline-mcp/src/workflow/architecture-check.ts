@@ -24,10 +24,10 @@ function bodyOf(text: string, prefix: string): string | null {
   return sec;
 }
 
-const meaningful = (body: string): string => body.replace(/[`*_>\-\s]/g, "");
+export const meaningful = (body: string): string => body.replace(/[`*_>\-\s]/g, "");
 
 /** 只有「無」「不適用」「N/A」這類沒有理由的內容。 */
-const isBareNone = (body: string): boolean => /^(無|无|不適用|不适用|none|n\/a|na|略|待補|tbd|todo)[。.：:]?$/i.test(meaningful(body));
+export const isBareNone = (body: string): boolean => /^(無|无|不適用|不适用|none|n\/a|na|略|待補|tbd|todo)[。.：:]?$/i.test(meaningful(body));
 
 export function architectureSource(text: string): ArchitectureSource | undefined {
   const body = bodyOf(text, SOURCE_SECTION);

@@ -97,6 +97,13 @@ test("工具：技術確認後輪到 arch-pre；交件前必須有 architecture.
 - 不用 MQ，理由：尖峰 50 TPS 同步即可
 `, expectedSectionSha256: sha });
   assert.equal(wrote.isError, false, JSON.stringify(wrote.json));
+  const noSystem = await env.call({ action: "done", workItemId: id, roleId: "arch-pre" });
+  assert.equal(noSystem.isError, true, "高風險還要有系統層補充五節");
+  assert.match(JSON.stringify(noSystem.json), /部署拓樸/);
+  for (const [name, body] of [["部署拓樸", "2 台應用伺服器加 1 台資料庫"], ["容量規劃", "尖峰 200 人同時上線"], ["災難復原", "每日備份，最長中斷 4 小時"], ["外部系統整合", "金流閘道逾時 5 秒"], ["舊系統遷移", "不適用：全新系統"]]) {
+    const r = await env.call({ action: "project_doc_write", workItemId: id, filename: "architecture-decisions.md", section: name, content: `## ${name}\n${body}\n` });
+    assert.equal(r.isError, false, JSON.stringify(r.json));
+  }
   const ok = await env.call({ action: "done", workItemId: id, roleId: "arch-pre" });
   assert.equal(ok.isError, false, JSON.stringify(ok.json));
   const after = await env.call({ action: "get", workItemId: id });

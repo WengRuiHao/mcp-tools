@@ -77,16 +77,17 @@ const mk = async (arch, decisions) => {
   }
   return { project, dir };
 };
+const SYS = ["## 部署拓樸", "- 2 台應用伺服器", "", "## 容量規劃", "- 尖峰 200 人", "", "## 災難復原", "- 每日備份", "", "## 外部系統整合", "- 金流閘道逾時 5 秒", "", "## 舊系統遷移", "不適用：全新系統", ""].join("\n");
 const ID = "wi-20261130-001";
 
-test("arch-post：沿用現有不要求專案層決策；有新決策才要求；arch-pre 一律要求", async () => {
-  const reuse = await mk(REUSE);
+test("arch-post：沿用現有不要求決策段落；有新決策才要求；arch-pre 一律要求（系統層五節兩者都要有）", async () => {
+  const reuse = await mk(REUSE, SYS);
   assert.deepEqual(await architectureDecisionProblems(reuse.project, ID, "arch-post", reuse.dir), []);
-  const fresh = await mk(FULL);
-  assert.match((await architectureDecisionProblems(fresh.project, ID, "arch-post", fresh.dir)).join("\n"), /architecture-decisions\.md/);
-  const written = await mk(FULL, `## 決策：${ID}\n- 資料庫：PostgreSQL 16\n`);
+  const fresh = await mk(FULL, SYS);
+  assert.match((await architectureDecisionProblems(fresh.project, ID, "arch-post", fresh.dir)).join("\n"), new RegExp(`決策：${ID}`));
+  const written = await mk(FULL, `${SYS}\n## 決策：${ID}\n- 資料庫：PostgreSQL 16\n`);
   assert.deepEqual(await architectureDecisionProblems(written.project, ID, "arch-post", written.dir), []);
-  const pre = await mk(REUSE);
+  const pre = await mk(REUSE, SYS);
   assert.match((await architectureDecisionProblems(pre.project, ID, "arch-pre", pre.dir)).join("\n"), /architecture-decisions\.md/);
   assert.deepEqual(await architectureDecisionProblems(fresh.project, ID, "sd-analyst", fresh.dir), []);
 });
