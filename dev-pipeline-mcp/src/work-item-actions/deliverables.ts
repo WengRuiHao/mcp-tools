@@ -16,6 +16,7 @@ import { checkSaNonFunctional } from "../workflow/nfr-items.js";
 import { loadNfrConfig } from "./nfr-load.js";
 import { checkArchitecture } from "../workflow/architecture-check.js";
 import { checkSdRollout } from "../workflow/sd-rollout-check.js";
+import { checkSdFailureModes } from "../workflow/sd-failure-mode-check.js";
 import { checkSaRequirementIds, checkSdTraceability, parseSaRequirementIds } from "../workflow/traceability-check.js";
 import { checkSdStructure, hasTableSchemas } from "../workflow/sd-structure-check.js";
 import { checkTableSchemas, DB_SQL_FILE } from "../workflow/table-schema-check.js";
@@ -141,7 +142,8 @@ async function checkSd(dir: string, def: WorkflowDefinition, projectDir: string 
     // 追溯矩陣：SA 沒有需求編號時略過（由 SA 檢查回報）
     const saText = highRisk ? await readOptional(path.join(dir, SA_FILE_NAME)) : undefined;
     const trace = saText === undefined ? [] : checkSdTraceability(text, parseSaRequirementIds(saText).ids).map((v) => `SD 追溯檢查未通過：${v}`);
-    return [...checkSdStructure(text, dir, projectDir, { legacy }).map((v) => `SD 標準檢查未通過：${v}`), ...rollout, ...trace];
+    const failureModes = highRisk ? checkSdFailureModes(text).map((v) => `SD 失敗模式檢查未通過：${v}`) : [];
+    return [...checkSdStructure(text, dir, projectDir, { legacy }).map((v) => `SD 標準檢查未通過：${v}`), ...rollout, ...trace, ...failureModes];
   } catch {
     return []; // 檔案缺漏已由一般交件檢查回報
   }
