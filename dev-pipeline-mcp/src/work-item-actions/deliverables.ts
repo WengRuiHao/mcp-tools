@@ -17,6 +17,7 @@ import { loadNfrConfig } from "./nfr-load.js";
 import { checkArchitecture } from "../workflow/architecture-check.js";
 import { checkSdRollout } from "../workflow/sd-rollout-check.js";
 import { checkSdFailureModes } from "../workflow/sd-failure-mode-check.js";
+import { BE_SELF_CHECK_ITEMS, FE_SELF_CHECK_ITEMS, checkFailureLanding, checkFailureSelfCheck } from "../workflow/failure-impl-check.js";
 import { checkSaRequirementIds, checkSdTraceability, parseSaRequirementIds } from "../workflow/traceability-check.js";
 import { checkSdStructure, hasTableSchemas } from "../workflow/sd-structure-check.js";
 import { checkTableSchemas, DB_SQL_FILE } from "../workflow/table-schema-check.js";
@@ -177,6 +178,18 @@ async function readOptional(file: string): Promise<string | undefined> {
   }
 }
 
+/** 高風險工程師交件：失敗處理自檢（前後端）與失敗模式落地表（後端，對照 SD 失敗模式表）。 */
+async function failureImplProblems(dir: string, def: WorkflowDefinition, roleId: "backend-engineer" | "frontend-engineer", projectDir: string | null | undefined): Promise<string[]> {
+  const backend = roleId === "backend-engineer";
+  const implFile = def.artifacts.find((a) => a.id === (backend ? "impl-be" : "impl-fe"))?.file;
+  const impl = implFile ? await readOptional(path.join(dir, implFile)) : undefined;
+  if (implFile === undefined || impl === undefined) return []; // 檔案缺漏已由一般交件檢查回報
+  const sdFile = def.artifacts.find((a) => a.id === "sd")?.file;
+  const sd = backend && sdFile ? await readOptional(path.join(dir, sdFile)) : undefined;
+  const landing = sd === undefined ? [] : checkFailureLanding(impl, sd, implFile, projectDir);
+  return [...landing, ...checkFailureSelfCheck(impl, implFile, backend ? BE_SELF_CHECK_ITEMS : FE_SELF_CHECK_ITEMS)].map((v) => `失敗處理檢查未通過：${v}`);
+}
+
 /** 高風險 DB 設計：02-db.md「並發與容量設計」章節對照 02-db.sql 新建的表（沒有 SQL 或沒有新建資料表就不檢查）。 */
 async function concurrencyProblems(dir: string): Promise<string[]> {
   const sql = await readOptional(path.join(dir, DB_SQL_FILE));
@@ -258,6 +271,7 @@ export async function checkDeliverables(dir: string, roleId: string, def: Workfl
   if (roleId === "sd-analyst") problems.push(...(await checkSd(dir, def, ctx.projectDir, ctx.legacy === true, ctx.highRisk === true)));
   if (roleId === "sd-analyst") problems.push(...(await sdModuleMapProblems(dir, ctx.projectDir, ctx.modules, ctx.highRisk === true).catch((e) => [`模組地圖檢查失敗：${e instanceof Error ? e.message : String(e)}`])));
   if (roleId === "backend-engineer") problems.push(...(await checkLayers(dir, def, ctx.projectDir)));
+  if ((roleId === "backend-engineer" || roleId === "frontend-engineer") && ctx.highRisk === true) problems.push(...(await failureImplProblems(dir, def, roleId, ctx.projectDir)));
   if (roleId === "arch-pre" || roleId === "arch-post") problems.push(...(await checkArch(dir, def, roleId)));
   problems.push(...checkPointers(dir, roleId, def, ctx.legacy === true));
   problems.push(...(await checkReuse(dir, roleId, def)));
