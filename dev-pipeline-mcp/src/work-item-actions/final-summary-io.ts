@@ -1,3 +1,4 @@
+import { loadNfrConfig } from "./nfr-load.js";
 import { attentionItems } from "./summary-attention.js";
 import { readFile, readdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -66,6 +67,7 @@ async function collectInput(dir: string, status: TicketStatus, def: WorkflowDefi
     scope: status.scope,
     hasDb: status.has_db,
     ...(status.high_risk === true ? { highRisk: true } : {}),
+    ...(status.high_risk === true ? { nfrRemoved: (await loadNfrConfig(status.project_dir)).removed } : {}),
     ...(status.kind === "postmortem" && status.root_cause_layer ? { postmortem: { rootCauseLayer: status.root_cause_layer } } : {}),
     ...(status.project_doc_changes && status.project_doc_changes.length > 0 ? { projectDocChanges: status.project_doc_changes } : {}),
     styleSource: status.style_source,

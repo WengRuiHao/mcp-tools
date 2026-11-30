@@ -18,6 +18,7 @@ import { sdImplWarnings } from "./sd-impl-warnings.js";
 import { testTraceabilityWarningsFor } from "./traceability-warnings.js";
 import { hasTechCandidates } from "../workflow/tech-stack-check.js";
 import { readOptionalText } from "./sd-impl-warnings.js";
+import { nfrPendingWarnings } from "./nfr-warnings.js";
 import { architectureDecisionProblems } from "./architecture-decision-check.js";
 import { stackdumpWarning } from "./stackdump.js";
 import type { WorkItemArgs } from "./schema.js";
@@ -83,6 +84,7 @@ export async function handleDone(a: WorkItemArgs): Promise<ToolReply> {
     if (docx.status === "failed") throw new WorkItemActionError(`交件檢查未通過，角色「${roleId}」未標記完成：${docx.message}`, { problems: [docx.message] });
     if (docx.status === "unavailable") warnings.push(`未產生 01-sa.docx：${docx.hint}`);
   }
+  if (roleId === "sa-analyst" && ctx.status.high_risk === true) warnings.push(...(await nfrPendingWarnings(ctx.dir, ctx.status.project_dir)));
   if (roleId === "db-designer") {
     const logical = listLogicalRelations(ctx.dir);
     if (logical.length > 0) warnings.push(`邏輯關聯清單（程式無法驗證真偽，規格驗證師須對照程式碼確認）：${logical.join("；")}`);

@@ -12,6 +12,8 @@ import { checkSaImages, SA_FILE_NAME, validateImageRef } from "../workflow/sa-im
 import { checkSaNoCode } from "../workflow/sa-no-code-check.js";
 import { checkSaStandard } from "../workflow/sa-standard-check.js";
 import { checkSdLayers } from "../workflow/sd-layer-check.js";
+import { checkSaNonFunctional } from "../workflow/nfr-items.js";
+import { loadNfrConfig } from "./nfr-load.js";
 import { checkArchitecture } from "../workflow/architecture-check.js";
 import { checkSdRollout } from "../workflow/sd-rollout-check.js";
 import { checkSaRequirementIds, checkSdTraceability, parseSaRequirementIds } from "../workflow/traceability-check.js";
@@ -68,7 +70,7 @@ async function checkVerdictFile(file: string, routeOnFail: Record<string, string
   return [];
 }
 
-async function checkSa(dir: string, legacy: boolean, highRisk: boolean): Promise<string[]> {
+async function checkSa(dir: string, legacy: boolean, highRisk: boolean, projectDir?: string | null): Promise<string[]> {
   if ((await sizeOf(path.join(dir, SA_FILE_NAME))) === null) return [`缺少 ${SA_FILE_NAME}，無法檢查 SA 截圖`];
   const problems: string[] = [];
   try {
@@ -87,6 +89,7 @@ async function checkSa(dir: string, legacy: boolean, highRisk: boolean): Promise
     const saText = await readFile(path.join(dir, SA_FILE_NAME), "utf-8");
     problems.push(...checkSaStandard(saText).map((v) => `SA 標準檢查未通過：${v}`));
     if (highRisk) problems.push(...checkSaRequirementIds(saText).map((v) => `SA 需求編號檢查未通過：${v}`));
+    if (highRisk) problems.push(...checkSaNonFunctional(saText, (await loadNfrConfig(projectDir)).items).map((v) => `SA 非功能需求檢查未通過：${v}`));
   } catch (e) {
     problems.push(`SA 標準檢查失敗：${e instanceof Error ? e.message : String(e)}`);
   }
@@ -232,7 +235,7 @@ export async function checkDeliverables(dir: string, roleId: string, def: Workfl
     }
     if (art.render && !((await sizeOf(path.join(dir, art.render))) ?? 0)) problems.push(`缺少圖片 ${art.render}（必須存在且非空；用 attach 或 render 產生）`);
   }
-  if (roleId === "sa-analyst") problems.push(...(await checkSa(dir, ctx.legacy === true, ctx.highRisk === true)));
+  if (roleId === "sa-analyst") problems.push(...(await checkSa(dir, ctx.legacy === true, ctx.highRisk === true, ctx.projectDir)));
   if (roleId === "db-designer") problems.push(...checkTableSchemas(dir, { baseline: ctx.baseline, projectDir: ctx.projectDir, legacy: ctx.legacy }).map((v) => `資料表結構文件檢查未通過：${v}`));
   if (roleId === "mockup-designer") problems.push(...checkMockupDir(dir, { selectedStyle: ctx.selectedStyle }).map((v) => `mockup 檢查未通過：${v}`));
   if (roleId === "sd-analyst") problems.push(...checkMermaidFile(dir).map((v) => `流程圖（flow.mmd）格式檢查未通過：${v}`));

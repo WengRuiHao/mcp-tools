@@ -1,3 +1,4 @@
+import { validateNfrConfig } from "./nfr-items.js";
 import { z } from "zod";
 
 /** Workflow 引擎 schema（schemaVersion 1）。階段 1 只做「定義、驗證、描述」，不取代任何現有行為。 */
@@ -129,6 +130,9 @@ export const ProjectFlowOverrideSchema = z
     techGuide: z.string().trim().min(1).max(4000).optional(),
     /** 專案是否多模組並行（預設關）：開了才能宣告工作項目動到哪些模組，並對進行中的功能重疊給警告。 */
     multiModule: z.boolean().optional(),
+    /** 高風險需求的非功能需求項目（沒設定就是預設 9 項）：可新增；移除預設項目要在 nfrRemoved 寫理由（顯示在交付摘要）。 */
+    nfrItems: z.array(z.object({ name: z.string().trim().min(1).max(20), ask: z.string().trim().min(1).max(100).optional() }).strict()).max(20).optional(),
+    nfrRemoved: z.array(z.object({ name: z.string().trim().min(1).max(20), reason: z.string().trim().min(1).max(200) }).strict()).max(20).optional(),
   })
   .strict();
 export type ProjectFlowOverride = z.infer<typeof ProjectFlowOverrideSchema>;
@@ -142,4 +146,9 @@ function parseWith<T>(schema: z.ZodType<T>, raw: unknown): ParseResult<T> {
 }
 
 export const parseWorkflowDefinition = (raw: unknown) => parseWith(WorkflowDefinitionSchema, raw);
-export const parseProjectFlowOverride = (raw: unknown) => parseWith(ProjectFlowOverrideSchema, raw);
+export const parseProjectFlowOverride = (raw: unknown): ParseResult<ProjectFlowOverride> => {
+  const parsed = parseWith(ProjectFlowOverrideSchema, raw);
+  if (!parsed.ok) return parsed;
+  const nfrErrors = validateNfrConfig(parsed.value);
+  return nfrErrors.length > 0 ? { ok: false, errors: nfrErrors } : parsed;
+};

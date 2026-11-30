@@ -28,6 +28,8 @@ export interface FinalSummaryInput {
   hasDb: boolean | undefined;
   /** 高併發／高風險需求；只有 true 時才顯示一行，簡單需求的交付摘要逐字不變。 */
   highRisk?: boolean | undefined;
+  /** 專案移除的非功能需求預設項目與理由（高風險才有）；非空才在基本資料多顯示一行，沒有就逐字不變。 */
+  nfrRemoved?: ReadonlyArray<{ name: string; reason: string }> | undefined;
   /** 事後檢討類型才有；只有給了才多顯示一行根因層，一般需求的交付摘要逐字不變。 */
   postmortem?: { rootCauseLayer: string } | undefined;
   /** 需要使用者處理的事項（放行、逾期提醒、殘留檔等）；非空才在報告最上面多一個「需要你處理」區，其餘各節標為「僅供參考」，空陣列或沒給則報告逐字不變。 */
@@ -113,6 +115,7 @@ function basicSection(i: FinalSummaryInput, completedAt: string | undefined): st
     `- 範圍：${(i.scope && SCOPE_TEXT[i.scope]) || NO_RECORD}`,
     `- 是否動資料庫：${yesNo}`,
     ...(i.highRisk === true ? ["- 高併發／高風險需求：是"] : []),
+    ...(i.nfrRemoved && i.nfrRemoved.length > 0 ? [`- 非功能需求預設項目已移除：${i.nfrRemoved.map((r) => `${r.name}（${oneLine(r.reason)}）`).join("；")}`] : []),
     ...(i.postmortem ? [`- 事後檢討：根因落在「${i.postmortem.rootCauseLayer}」層`] : []),
     `- 畫面風格來源：${sourceText(i.styleSource, STYLE_SOURCE_LABELS)}`,
     `- 技術來源：${sourceText(i.techSource, TECH_SOURCE_LABELS)}`,
