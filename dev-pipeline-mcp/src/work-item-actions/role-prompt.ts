@@ -5,6 +5,7 @@ import { WorkItemActionError, errorMessage, need, okReply, type ToolReply } from
 import { loadWorkItem } from "./context.js";
 import { SA_ROLE_ID, decisionsAfterSa, decisionsOf, decisionsPromptSection, saDecisionsPromptSection, uncovered } from "./decisions.js";
 import { highRiskPromptSection } from "./high-risk-prompt.js";
+import { multiModulePromptSection } from "./multi-module-prompt.js";
 import { readPendingQuestions } from "./sa-notes-questions.js";
 import type { WorkItemArgs } from "./schema.js";
 
@@ -41,6 +42,10 @@ export async function handleRolePrompt(a: WorkItemArgs): Promise<ToolReply> {
   if (ctx.status.high_risk === true) {
     const hrSection = highRiskPromptSection(roleId);
     if (hrSection) prompt = `${prompt}\n${hrSection}\n`;
+  }
+  if (ctx.status.modules && ctx.status.modules.length > 0) {
+    const mmSection = multiModulePromptSection(roleId);
+    if (mmSection) prompt = `${prompt}\n${mmSection}\n`;
   }
   return okReply({ workItemId: ctx.id, roleId, hasProjectRoleNotes: projectNotes !== undefined, hasProjectGuide: projectGuide !== undefined, prompt });
 }
