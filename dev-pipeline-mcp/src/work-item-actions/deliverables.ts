@@ -18,7 +18,9 @@ import { checkArchitecture } from "../workflow/architecture-check.js";
 import { checkSdRollout } from "../workflow/sd-rollout-check.js";
 import { checkSaRequirementIds, checkSdTraceability, parseSaRequirementIds } from "../workflow/traceability-check.js";
 import { checkSdStructure, hasTableSchemas } from "../workflow/sd-structure-check.js";
-import { checkTableSchemas } from "../workflow/table-schema-check.js";
+import { checkTableSchemas, DB_SQL_FILE } from "../workflow/table-schema-check.js";
+import { checkConcurrencyCapacity } from "../workflow/concurrency-capacity-check.js";
+import { parseCreateTables } from "../workflow/sql-schema-parse.js";
 import { checkBaselineTechStack, checkTechStack, TECH_STACK_FILE, BASELINE_FILE } from "../workflow/tech-stack-check.js";
 import { checkTestEvidence, EVIDENCE_DIR, TEST_FILE_NAME } from "../workflow/test-evidence-check.js";
 import { scenarioTestProblems, sdModuleMapProblems } from "./module-map-checks.js";
@@ -173,6 +175,15 @@ async function readOptional(file: string): Promise<string | undefined> {
   }
 }
 
+/** 高風險 DB 設計：02-db.md「並發與容量設計」章節對照 02-db.sql 新建的表（沒有 SQL 或沒有新建資料表就不檢查）。 */
+async function concurrencyProblems(dir: string): Promise<string[]> {
+  const sql = await readOptional(path.join(dir, DB_SQL_FILE));
+  if (sql === undefined) return [];
+  const created = parseCreateTables(sql);
+  if (created.length === 0) return [];
+  return checkConcurrencyCapacity((await readOptional(path.join(dir, "02-db.md"))) ?? "", created).map((v) => `並發與容量設計檢查未通過：${v}`);
+}
+
 /** 現況盤點：baseline.md 必須有「## 現有技術棧」；技術選型：tech-stack.md 的結構與內容檢查（缺檔由一般交件檢查回報）。 */
 async function checkTech(dir: string, roleId: string, techSource: string | undefined, highRisk: boolean): Promise<string[]> {
   if (roleId === "baseline-survey") {
@@ -237,6 +248,7 @@ export async function checkDeliverables(dir: string, roleId: string, def: Workfl
   }
   if (roleId === "sa-analyst") problems.push(...(await checkSa(dir, ctx.legacy === true, ctx.highRisk === true, ctx.projectDir)));
   if (roleId === "db-designer") problems.push(...checkTableSchemas(dir, { baseline: ctx.baseline, projectDir: ctx.projectDir, legacy: ctx.legacy }).map((v) => `資料表結構文件檢查未通過：${v}`));
+  if (roleId === "db-designer" && ctx.highRisk === true) problems.push(...(await concurrencyProblems(dir)));
   if (roleId === "mockup-designer") problems.push(...checkMockupDir(dir, { selectedStyle: ctx.selectedStyle }).map((v) => `mockup 檢查未通過：${v}`));
   if (roleId === "sd-analyst") problems.push(...checkMermaidFile(dir).map((v) => `流程圖（flow.mmd）格式檢查未通過：${v}`));
   if (roleId === "tester") problems.push(...(await checkTest(dir, ctx.highRisk === true)));
