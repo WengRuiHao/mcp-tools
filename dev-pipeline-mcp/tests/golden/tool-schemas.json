@@ -1727,8 +1727,8 @@
  },
  "toolCount": 43,
  "work_item": {
-  "descriptionLength": 3986,
-  "descriptionSha256": "086ce12eb6a057ce0b420056b2727ceeeb7c49420db6104b437e555a0a18f126",
+  "descriptionLength": 4118,
+  "descriptionSha256": "47fadfd61f4b82bee4de2fa0b9eb49fda673e4f2225ca239306a56a14a7e64ea",
   "inputSchema": {
    "$schema": "http://json-schema.org/draft-07/schema#",
    "additionalProperties": false,
@@ -1739,8 +1739,8 @@
      "type": "boolean"
     },
     "action": {
-     "descriptionLength": 182,
-     "descriptionSha256": "31a8ba73de1efe64a4fcfe730c271b82c45d31cf346be852f0403f232659f153",
+     "descriptionLength": 201,
+     "descriptionSha256": "4b9f9dfcc5a6d523b4ae2f13745b70c7133f7f308887b93324dd426efc7d90ed",
      "enum": [
       "create",
       "get",
@@ -1758,7 +1758,8 @@
       "deliver",
       "project_doc_read",
       "project_doc_write",
-      "decommission_check"
+      "decommission_check",
+      "allocate_migration"
      ],
      "type": "string"
     },
@@ -1876,8 +1877,8 @@
      "type": "string"
     },
     "module": {
-     "descriptionLength": 130,
-     "descriptionSha256": "dd79f353ac83e2090b31d5fa652a173c4bf1d87570997132ef683b680ee713e9",
+     "descriptionLength": 172,
+     "descriptionSha256": "97c5b2c96685417053d5f4d95c8fffb03ff897a339bb70bfe92ab300859ca840",
      "type": "string"
     },
     "modules": {
@@ -1891,6 +1892,11 @@
     "name": {
      "descriptionLength": 28,
      "descriptionSha256": "1378e4ffe3194e056d815c82040e95a4ca7885d6a70b02c3a50364349ccf2d90",
+     "type": "string"
+    },
+    "note": {
+     "descriptionLength": 60,
+     "descriptionSha256": "cf6056ee4ed034f526b65b487db93b84e8d42e452a2b9b8d14a3829040d33f9c",
      "type": "string"
     },
     "out": {
@@ -2096,7 +2102,7 @@
    ],
    "type": "object"
   },
-  "paramCount": 44
+  "paramCount": 45
  },
  "write_project_file": {
   "descriptionLength": 352,
