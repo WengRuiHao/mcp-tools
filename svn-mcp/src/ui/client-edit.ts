@@ -71,6 +71,9 @@ export const CLIENT_EDIT = String.raw`  function renderPending() {
     if (state.sessions.length === 0) return;
     state.sessions.forEach(function (s, index) {
       var id = s.session.id;
+      // 剛從「檔案開著」變成「已關閉」，而且內容有修改 → 主動問要不要升級版本／改檔名（每個項目只問一次）
+      if (editWasOpen[id] === true && !s.editorStillOpen && s.modified && !editAsked[id]) { editAsked[id] = true; askAfterEdit(s); }
+      editWasOpen[id] = !!s.editorStillOpen;
       var sig = sessionSig(s);
       if (!cards[id] || cards[id].sig !== sig) {
         var hadFocus = cards[id] && document.activeElement === cards[id].textarea;
@@ -83,14 +86,44 @@ export const CLIENT_EDIT = String.raw`  function renderPending() {
     });
   }
 
+  /** 編輯完成（檔案存檔並關閉）後跳出的詢問：升級版本、改檔名、直接上傳，或稍後自己處理。 */
+  function askAfterEdit(s) {
+    var id = s.session.id;
+    var overlay = null;
+    function close() { if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay); overlay = null; document.removeEventListener("keydown", onKey, true); }
+    function onKey(ev) { if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); close(); } }
+    function focusCard() { render(); setTimeout(function () { if (cards[id] && cards[id].el.scrollIntoView) cards[id].el.scrollIntoView({ block: "center" }); }, 50); }
+    function choose(fn) { return function () { close(); fn(); }; }
+    var upgradeBtn = h("button", { type: "button", class: "primary", onclick: choose(function () {
+      upgrades[id] = { on: true, plan: null, loading: false, newName: "" }; renames[id] = { on: false, plan: null, loading: false, newName: s.session.fileName }; focusCard();
+    }) }, "升級版本");
+    var renameBtn = h("button", { type: "button", onclick: choose(function () {
+      renames[id] = { on: true, plan: null, loading: false, newName: s.session.fileName }; upgrades[id] = { on: false, plan: null, loading: false, newName: "" }; focusCard();
+    }) }, "改檔名");
+    var uploadBtn = h("button", { type: "button", onclick: choose(function () {
+      busy[id] = "上傳中…"; render();
+      api("POST", "/api/commit", { id: id, message: "" }).then(function (r) {
+        busy[id] = ""; commitNotice = "已上傳（r" + r.committedRevision + "）：" + r.path + "。"; setTimeout(function () { commitNotice = ""; render(); }, 30000);
+        if (r.localSync && r.localSync.status !== "updated") showAlert(syncAlertTitle(r.localSync, "已上傳到 SVN"), r.localSync.message);
+        return refresh();
+      }).catch(function (e) { busy[id] = ""; cardNotes[id] = { text: e.message + (HINTS[e.code] ? String.fromCharCode(10) + HINTS[e.code] : ""), info: false }; return refresh(); });
+    }) }, "直接上傳");
+    var laterBtn = h("button", { type: "button", onclick: close }, "稍後再說");
+    overlay = h("div", { class: "modal", role: "dialog", "aria-modal": "true" },
+      h("div", { class: "modal__box" },
+        h("h3", null, "「" + s.session.fileName + "」已存檔並關閉"),
+        h("p", null, "要升級版本、改檔名，還是直接上傳？選了升級或改檔名後，會帶你到這個檔案的編輯卡片確認，再按上傳才會送出。"),
+        h("div", { class: "row" }, upgradeBtn, renameBtn, uploadBtn, laterBtn)));
+    document.body.appendChild(overlay);
+    document.addEventListener("keydown", onKey, true);
+    upgradeBtn.focus();
+  }
+
   function buildCard(s) {
     var session = s.session;
     var id = session.id;
-    if (messages[id] === undefined) messages[id] = session.ticket ? "[" + session.ticket + "] " : "";
     var note = cardNotes[id];
     var disabled = !!busy[id];
-    var textarea = h("textarea", { placeholder: "說明這次改了什麼（選填，留空會自動補「更新 檔名」）", oninput: function () { messages[id] = textarea.value; } });
-    textarea.value = messages[id];
     function run(label, fn) {
       busy[id] = label; cardNotes[id] = null; render();
       fn().then(function (result) { busy[id] = ""; if (result && result.note) cardNotes[id] = { text: result.note, info: true }; return refresh(); })
@@ -114,6 +147,8 @@ export const CLIENT_EDIT = String.raw`  function renderPending() {
         up.loading = false; up.plan = { applicable: false, reason: e.message, newName: newName || null }; render();
       });
     }
+    if (up.on && !up.plan && !up.loading) setTimeout(function () { loadPlan(up.newName); }, 0);
+    if (rn.on && !up.on && !rn.plan && !rn.loading && rn.newName !== session.fileName) setTimeout(function () { loadRenamePlan(rn.newName); }, 0);
     var toggle = h("input", { type: "checkbox", checked: up.on ? "checked" : null, disabled: disabled ? "disabled" : null });
     toggle.addEventListener("change", function () { up.on = toggle.checked; if (up.on) { rn.on = false; loadPlan(up.newName); } else render(); });
     var upgradeBox = h("div", { class: "upgrade" },
@@ -165,11 +200,11 @@ export const CLIENT_EDIT = String.raw`  function renderPending() {
     var commitLabel = busy[id] === "上傳中…" ? "上傳中…" : (up.on && up.plan && up.plan.newVersion ? "上傳並升級到 " + up.plan.newVersion : (renaming ? "上傳並改名" : "上傳"));
     var commit = h("button", { class: "primary", disabled: (disabled || upgradeBlocked || renameBlocked) ? "disabled" : null, onclick: function () {
       run("上傳中…", function () {
-        var body = { id: id, message: messages[id] };
+        var body = { id: id, message: "" };
         if (up.on) body.upgrade = up.newName ? { newName: up.newName } : true;
         else if (renaming) body.rename = { newName: rn.newName };
         return api("POST", "/api/commit", body).then(function (r) {
-          delete messages[id]; delete cardNotes[id]; delete upgrades[id]; delete renames[id];
+          delete cardNotes[id]; delete upgrades[id]; delete renames[id];
           var sync = r.localSync;
           if (r.upgrade || r.rename || sync) {
             commitNotice = (r.rename
@@ -187,7 +222,7 @@ export const CLIENT_EDIT = String.raw`  function renderPending() {
     var discard = h("button", { class: "danger", disabled: disabled ? "disabled" : null, onclick: function () {
       if (!confirmDiscard[id]) { confirmDiscard[id] = true; render(); return; }
       delete confirmDiscard[id];
-      run("放棄中…", function () { return api("POST", "/api/discard", { id: id }).then(function () { delete messages[id]; return null; }); });
+      run("放棄中…", function () { return api("POST", "/api/discard", { id: id }).then(function () { return null; }); });
     } }, confirmDiscard[id] ? "確定放棄？你的修改會被丟掉" : "放棄");
     var el = h("div", { class: "card" },
       h("h2", null, session.fileName),
@@ -197,7 +232,6 @@ export const CLIENT_EDIT = String.raw`  function renderPending() {
         h("span", { class: "badge" }, "基準版本 r" + session.baseRevision),
         s.modified ? h("span", { class: "badge ok" }, "已修改") : h("span", { class: "badge" }, "尚未修改"),
         s.editorStillOpen ? h("span", { class: "badge warn" }, "檔案還開著（請先關閉再上傳）") : null),
-      h("label", null, "上傳說明（commit 訊息，選填）"), textarea,
       upgradeBox,
       renameBox,
       note ? h("div", { class: note.info ? "msg info" : "msg" }, note.text) : null,
@@ -206,5 +240,5 @@ export const CLIENT_EDIT = String.raw`  function renderPending() {
         h("button", { disabled: disabled ? "disabled" : null, onclick: function () { run("開啟中…", function () { return api("POST", "/api/reopen", { id: id }).then(function () { return { note: "已用預設程式重新開啟檔案。" }; }); }); } }, "重新開啟檔案"),
         h("button", { disabled: disabled ? "disabled" : null, onclick: function () { run("下載中…", function () { return api("POST", "/api/export-latest", { id: id }).then(function (r) { return { note: "已把遠端最新版（r" + r.revision + "）另存到：" + r.path }; }); }); } }, "下載最新版另存"),
         discard));
-    return { el: el, textarea: textarea };
+    return { el: el, textarea: null };
   }`;

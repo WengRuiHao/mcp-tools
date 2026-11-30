@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { createSvnFixture } from "./helpers/svn-fixture.mjs";
-import { openEdit, commitEdit, viewRemoteFile, browseRemote, listEdits, EditError, IMPORT_AUTO_PROPS } from "../dist/remote-edit-client.js";
+import { openEdit, commitEdit, viewRemoteFile, browseRemote, listEdits, sweepIdleViewDirs, EditError, IMPORT_AUTO_PROPS } from "../dist/remote-edit-client.js";
 
 const { repoUrl, svn, seed } = createSvnFixture({ prefix: "svn-csvpdf-test-" });
 
@@ -33,9 +33,10 @@ test("pdf：唯讀檢視會匯出最新版到暫存資料夾，遠端完全不�
   assert.equal((await listEdits()).length, 0);
 });
 
-test("唯讀檢視：只接受 pdf，其他類型（docx、exe）與不存在的檔案都拒絕", async () => {
+test("唯讀檢視：接受 pdf 與可編輯的類型（docx），其他類型（exe）與不存在的檔案都拒絕", async () => {
   seed("docs/a.docx", "x");
-  await assert.rejects(viewRemoteFile({ connectionId: "t1", path: "docs/a.docx" }), (e) => e instanceof EditError && e.code === "INVALID_INPUT");
+  const viewed = await viewRemoteFile({ connectionId: "t1", path: "docs/a.docx" });
+  assert.ok(viewed.path.endsWith("a.docx") && viewed.revision > 0, "docx 也能唯讀檢視（瀏覽區直接看檔案）");
   await assert.rejects(viewRemoteFile({ connectionId: "t1", path: "docs/run.exe" }), (e) => e instanceof EditError && e.code === "INVALID_INPUT");
   await assert.rejects(viewRemoteFile({ connectionId: "t1", path: "docs/none.pdf" }));
   await assert.rejects(viewRemoteFile({ connectionId: "t1", path: "../etc/x.pdf" }), (e) => e instanceof EditError && e.code === "INVALID_INPUT");
@@ -62,4 +63,17 @@ test("xls（舊版 Excel）：可以編輯、預設上鎖；新增進庫時自�
   await commitEdit(session.id, "更新 xls");
   assert.equal(svn("cat", `${repoUrl}/sheets/old.xls`), "xls-v2");
   assert.equal(IMPORT_AUTO_PROPS.xls, "svn:needs-lock=*", "新增進庫時跟 xlsx 一樣設 needs-lock");
+});
+
+test("唯讀檢視的暫存資料夾：寬限時間內不動，過了寬限且沒人在用就清掉（不碰編輯項目）", async () => {
+  seed("docs/sweep.pdf", "%PDF-1.4 sweep");
+  const viewed = await viewRemoteFile({ connectionId: "t1", path: "docs/sweep.pdf" });
+  const dir = path.dirname(viewed.path);
+  assert.equal(sweepIdleViewDirs(60_000).removed, 0, "剛匯出的檔案還在寬限時間內，不能刪");
+  assert.ok(fs.existsSync(dir));
+  seed("data/keep.csv", "x,y");
+  const session = await openEdit({ connectionId: "t1", path: "data/keep.csv" });
+  assert.ok(sweepIdleViewDirs(0).removed >= 1);
+  assert.ok(!fs.existsSync(dir), "沒人在用的檢視暫存資料夾應該被清掉");
+  assert.ok(fs.existsSync(session.filePath), "進行中的編輯項目絕對不能被清掉");
 });

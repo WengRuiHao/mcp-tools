@@ -80,6 +80,21 @@ export const CLIENT_BROWSE = String.raw`  function loadBrowse(path) {
       browse.notice = { text: e.message || "開啟失敗", error: true }; renderExt();
     });
   }
+  /** 直接在瀏覽面板開始編輯：取出檔案、用預設程式開啟；之後存檔關閉時會自動詢問要不要升級版本／改檔名。 */
+  function editFile(full) {
+    browse.notice = { text: "正在取出並開啟…", error: false }; renderExt();
+    api("POST", "/api/open", { connection: browse.connection, path: full, ticket: browse.ticket || undefined }).then(function () {
+      browse.notice = { text: "已開始編輯並用預設程式開啟：" + full + "。存檔並關閉後，會詢問要不要升級版本或改檔名。", error: false };
+      return refresh();
+    }).then(function () { rerenderExt(); }).catch(function (e) {
+      browse.notice = { text: e.message + (HINTS[e.code] ? String.fromCharCode(10) + HINTS[e.code] : ""), error: true }; rerenderExt();
+    });
+  }
+  /** 這個項目在 SVN 上的完整網址（連線網址＋路徑）。 */
+  function remoteUrlOf(full) {
+    var c = findConnection(browse.connection);
+    return c ? String(c.url).replace(/[/]+$/, "") + "/" + String(full).replace(/^[/]+/, "") : "";
+  }
   function pickBox(full) {
     var box = h("input", { type: "checkbox", class: "pick", title: "勾選（檔案或資料夾，可多選一起刪除）", checked: (browse.sel && browse.sel[full]) ? "checked" : null });
     box.addEventListener("change", function () {
@@ -98,13 +113,10 @@ export const CLIENT_BROWSE = String.raw`  function loadBrowse(path) {
       : "";
     var dirs = d.dirs || [];
     var shown = d.paths.slice(0, 8).map(function (p) { return h("div", { class: "path", style: "margin:0" }, (dirs.indexOf(p) >= 0 ? "📁 " : "📄 ") + p); });
-    var area = h("textarea", { placeholder: "說明為什麼刪除（必填，會寫進 SVN 的 commit 訊息）", disabled: d.busy ? "disabled" : null, oninput: function () { d.message = area.value; } });
-    area.value = d.message;
     function fail(text) { d.busy = false; d.error = text; rerenderExt(); }
     var confirmBtn = h("button", { type: "button", class: "danger", disabled: d.busy ? "disabled" : null, onclick: function () {
-      if (!d.message.trim()) { fail("請填寫刪除說明"); return; }
       d.busy = true; d.error = null; rerenderExt();
-      api("POST", "/api/delete", { connection: browse.connection, paths: d.paths, message: d.message }).then(function (r) {
+      api("POST", "/api/delete", { connection: browse.connection, paths: d.paths, message: "" }).then(function (r) {
         var sync = r.localSync;
         var count = r.paths.length;
         loadBrowse(browse.path);
@@ -118,7 +130,6 @@ export const CLIENT_BROWSE = String.raw`  function loadBrowse(path) {
       h("div", { style: "margin:0 0 8px" }, shown, d.paths.length > shown.length ? h("div", { class: "path", style: "margin:0" }, "…另外還有 " + (d.paths.length - shown.length) + " 個") : null),
       dirs.length ? h("div", { class: "warnbox" }, "其中 " + dirs.length + " 個是資料夾，會連同底下所有檔案一起刪除。") : null,
       h("p", { class: "hint", style: "margin:0 0 8px" }, "會產生一個新版本，之後仍可從 SVN 歷史還原。" + syncHint),
-      area,
       d.error ? h("div", { class: "msg" }, d.error) : null,
       h("div", { class: "row" }, confirmBtn, h("button", { type: "button", disabled: d.busy ? "disabled" : null, onclick: function () { browse.del = null; rerenderExt(); } }, "取消")));
   }
@@ -135,6 +146,26 @@ export const CLIENT_BROWSE = String.raw`  function loadBrowse(path) {
       m.loading = false; m.entries = []; m.error = e.message; rerenderExt();
     });
   }
+  /** 移動面板的網址欄：貼上目標資料夾的 SVN 網址（含網頁介面網址），直接把「目標」切到那裡；必須是同一個專案。 */
+  function jumpMoveToUrl(m) {
+    var text = (m.urlText || "").trim();
+    if (!text || m.urlBusy) return;
+    m.urlBusy = true; m.urlError = null; rerenderExt();
+    api("GET", "/api/resolve-url?url=" + encodeURIComponent(text)).then(function (r) {
+      m.urlBusy = false;
+      if (r.connection !== browse.connection) { m.urlError = "這個網址屬於別的專案（" + r.connectionName + "），移動只能在同一個專案內。"; rerenderExt(); return; }
+      m.urlText = ""; m.urlError = null;
+      loadMoveTarget(r.dir);
+    }).catch(function (e) { m.urlBusy = false; m.urlError = e.message; rerenderExt(); });
+  }
+  function moveUrlBar(m) {
+    var input = h("input", { type: "text", class: "urlinput", placeholder: "貼上目標資料夾的 SVN 網址，直接跳到那裡", autocomplete: "off", spellcheck: "false", disabled: (m.urlBusy || m.busy) ? "disabled" : null, value: m.urlText || "",
+      oninput: function () { m.urlText = input.value; },
+      onkeydown: function (ev) { if (ev.key === "Enter") { ev.preventDefault(); m.urlText = input.value; jumpMoveToUrl(m); } } });
+    return h("div", { class: "urlbar", style: "margin:0 0 6px" },
+      h("div", { class: "row" }, input, h("button", { type: "button", disabled: (m.urlBusy || m.busy) ? "disabled" : null, onclick: function () { m.urlText = input.value; jumpMoveToUrl(m); } }, m.urlBusy ? "前往中…" : "前往")),
+      m.urlError ? h("div", { class: "msg" }, m.urlError) : null);
+  }
   function moveBox(current) {
     var m = browse.mv;
     var prefs = prefsNow();
@@ -149,12 +180,10 @@ export const CLIENT_BROWSE = String.raw`  function loadBrowse(path) {
       return h("button", { type: "button", class: "entry fi", disabled: blocked || m.busy ? "disabled" : null, title: blocked ? "這是要移動的資料夾，不能移到它自己裡面" : "", onclick: function () { loadMoveTarget(full); } },
         fileBadge(e), fiMain(e));
     });
-    var area = h("textarea", { placeholder: "說明為什麼移動（選填，會寫進 SVN 的 commit 訊息；留空會自動補一句）", disabled: m.busy ? "disabled" : null, oninput: function () { m.message = area.value; } });
-    area.value = m.message;
     function fail(text) { m.busy = false; m.error = text; rerenderExt(); }
     var confirmBtn = h("button", { type: "button", class: "primary", disabled: (m.busy || sameDir) ? "disabled" : null, title: sameDir ? "這些項目本來就在這個資料夾裡，請先進入別的資料夾" : "", onclick: function () {
       m.busy = true; m.error = null; rerenderExt();
-      api("POST", "/api/move", { connection: browse.connection, paths: m.paths, targetDir: m.target, message: m.message }).then(function (r) {
+      api("POST", "/api/move", { connection: browse.connection, paths: m.paths, targetDir: m.target, message: "" }).then(function (r) {
         var sync = r.localSync;
         loadBrowse(browse.path);
         browse.notice = { text: "已移動 " + r.moved.length + " 個項目到「" + (r.targetDir || "根目錄") + "」（r" + r.movedRevision + "）" + (sync && sync.status === "updated" ? "。" + sync.message : ""), error: false };
@@ -165,16 +194,22 @@ export const CLIENT_BROWSE = String.raw`  function loadBrowse(path) {
     return h("div", { class: "movebox" },
       h("p", null, h("strong", null, "把這 " + m.paths.length + " 個項目移到哪裡？")),
       h("div", { style: "margin:0 0 8px" }, shown, m.paths.length > shown.length ? h("div", { class: "path", style: "margin:0" }, "…另外還有 " + (m.paths.length - shown.length) + " 個") : null),
-      h("p", { class: "hint", style: "margin:0 0 6px" }, "在下面點進目標資料夾，再按「移動到這裡」。"),
+      h("p", { class: "hint", style: "margin:0 0 6px" }, "在下面點進目標資料夾，或貼上目標資料夾的 SVN 網址，再按「移動到這裡」。"),
+      moveUrlBar(m),
       h("div", { class: "crumbs" }, crumbNodes(segments, loadMoveTarget)),
       h("div", { class: "hint", style: "margin:0 0 6px" }, "目標：", h("b", null, m.target || "（整個專案的根目錄）")),
       m.loading ? h("div", { class: "empty" }, "讀取中…") : null,
       !m.loading && m.entries && m.entries.length === 0 ? h("div", { class: "empty" }, "這裡沒有子資料夾。") : null,
       h("div", { style: "max-height:220px;overflow:auto;margin:0 0 8px" }, folders),
       h("p", { class: "hint", style: "margin:0 0 8px" }, "會產生一個新版本，歷史紀錄保留；目標已有同名項目時不會覆蓋。" + syncHint),
-      area,
       m.error ? h("div", { class: "msg" }, m.error) : null,
       h("div", { class: "row" }, confirmBtn, h("button", { type: "button", disabled: m.busy ? "disabled" : null, onclick: function () { browse.mv = null; rerenderExt(); } }, "取消")));
+  }
+  /** 移動面板顯示在「右鍵點的那一列」正下方（不用捲到最上面）；第一次出現時捲到可見處。 */
+  function placedMoveBox(current) {
+    var box = moveBox(current);
+    if (!browse.mv.scrolled) { browse.mv.scrolled = true; setTimeout(function () { box.scrollIntoView({ block: "nearest" }); }, 0); }
+    return box;
   }
 
   /** 貼 SVN 網址直接跳到那個位置：網址對得到專案就切過去；資料夾就進入，檔案就進入所在資料夾並標示。 */
@@ -238,8 +273,8 @@ export const CLIENT_BROWSE = String.raw`  function loadBrowse(path) {
   }
 
   /** 開啟「移動」面板：paths 是要移動的項目完整路徑，dirs 是其中的資料夾（不能移進自己裡面）。 */
-  function startMove(paths, dirs) {
-    browse.mv = { paths: paths, dirs: dirs, message: "", busy: false, error: null, target: browse.path, loadedFor: null, loading: false, entries: null }; browse.del = null; browse.rn = null; browse.notice = null;
+  function startMove(paths, dirs, anchor) {
+    browse.mv = { paths: paths, dirs: dirs, anchor: anchor || paths[0], scrolled: false, busy: false, error: null, target: browse.path, loadedFor: null, loading: false, entries: null }; browse.del = null; browse.rn = null; browse.notice = null;
     loadMoveTarget(browse.path);
   }
 
@@ -273,15 +308,20 @@ export const CLIENT_BROWSE = String.raw`  function loadBrowse(path) {
       return h("button", { type: "button", class: "ctxmenu__item", role: "menuitem", onclick: function () { closeRowMenu(); onPick(); } }, text);
     };
     var items = [];
+    if (!isDir && entry.editable) items.push(item("✎ 編輯檔案", function () { editFile(full); }));
+    if (!isDir && (entry.editable || entry.viewable)) items.push(item("👁 唯讀檢視", function () { viewFile(full); }));
+    items.push(item("⧉ 複製位置", function () {
+      copyText(remoteUrlOf(full), function () { browse.notice = { text: "已複製位置：" + remoteUrlOf(full), error: false }; rerenderExt(); });
+    }));
     items.push(item("✎ 編輯" + (isDir ? "資料夾" : "檔案") + "名稱", function () { startRename(entry, full); }));
     if (multi) {
       var chosen = (browse.entries || []).filter(function (e) { return sel[browse.path ? browse.path + "/" + e.name : e.name]; });
       items.push(item("➜ 移動所選（" + chosen.length + " 個項目）…", function () {
         startMove(chosen.map(function (e) { return browse.path ? browse.path + "/" + e.name : e.name; }),
-          chosen.filter(function (e) { return e.kind === "dir"; }).map(function (e) { return browse.path ? browse.path + "/" + e.name : e.name; }));
+          chosen.filter(function (e) { return e.kind === "dir"; }).map(function (e) { return browse.path ? browse.path + "/" + e.name : e.name; }), full);
       }));
     } else {
-      items.push(item("➜ 移動到…", function () { startMove([full], isDir ? [full] : []); }));
+      items.push(item("➜ 移動到…", function () { startMove([full], isDir ? [full] : [], full); }));
     }
     if (isDir) {
       var pinned = favFolders(current.name).indexOf(full) >= 0;
@@ -313,6 +353,10 @@ export const CLIENT_BROWSE = String.raw`  function loadBrowse(path) {
     var crumbs = crumbNodes(segments, loadBrowse);
     function entryNode(entry) {
       var full = browse.path ? browse.path + "/" + entry.name : entry.name;
+      if (entry.editable) {
+        return h("button", { type: "button", class: "entry fi", title: "開始編輯這個檔案（用預設程式開啟；Word、Excel 會在 SVN 上鎖定）；只想看的話請按滑鼠右鍵選「唯讀檢視」", onclick: function () { editFile(full); } },
+          fileBadge(entry), fiMain(entry));
+      }
       if (entry.viewable) {
         return h("button", { type: "button", class: "entry fi", title: "用電腦預設的程式開啟最新版（唯讀，不能編輯、也不會改動 SVN）", onclick: function () { viewFile(full); } },
           fileBadge(entry), fiMain(entry));
@@ -323,20 +367,19 @@ export const CLIENT_BROWSE = String.raw`  function loadBrowse(path) {
         dirRow.addEventListener("keydown", function (ev) { if (ev.key === "Enter" && ev.target === dirRow) loadBrowse(full); });
         return dirRow;
       }
-      return h("button", { type: "button", class: "entry fi", disabled: entry.editable ? null : "disabled", title: entry.editable ? "" : (entry.tempFile ? "這是 Word／Excel 開著文件時自動產生的暫存檔，不是文件本身（可能是被誤提交進 SVN 的）" : "不支援編輯這種檔案類型"),
-        onclick: function () {
-          pendingRequest = { connection: browse.connection, path: full, ticket: browse.ticket };
-          closeExt(); render(); window.scrollTo(0, 0);
-        } }, fileBadge(entry), fiMain(entry));
+      return h("button", { type: "button", class: "entry fi", disabled: "disabled", title: entry.tempFile ? "這是 Word／Excel 開著文件時自動產生的暫存檔，不是文件本身（可能是被誤提交進 SVN 的）" : "不支援檢視或編輯這種檔案類型" },
+        fileBadge(entry), fiMain(entry));
     }
-    var rows = (browse.entries || []).map(function (entry) {
+    var rows = [];
+    (browse.entries || []).forEach(function (entry) {
       var full = browse.path ? browse.path + "/" + entry.name : entry.name;
-      if (browse.rn && browse.rn.path === full) return h("div", { class: "entryrow entryrow--edit" }, renameRow(entry, full));
+      if (browse.rn && browse.rn.path === full) { rows.push(h("div", { class: "entryrow entryrow--edit" }, renameRow(entry, full))); return; }
       var hit = !!browse.focusName && entry.name === browse.focusName;
       var row = h("div", { class: "entryrow" + (hit ? " entryrow--hit" : "") }, pickBox(full), entryNode(entry));
       row.addEventListener("contextmenu", function (ev) { showRowMenu(ev, entry, full, current); });
       if (hit && !browse.focusScrolled) { browse.focusScrolled = true; setTimeout(function () { row.scrollIntoView({ block: "center" }); }, 0); }
-      return row;
+      rows.push(row);
+      if (browse.mv && browse.mv.anchor === full) rows.push(placedMoveBox(current));
     });
     var fileEntries = browse.entries || []; // 檔案與資料夾都能勾選刪除
     function fullOf(e) { return browse.path ? browse.path + "/" + e.name : e.name; }
@@ -351,7 +394,7 @@ export const CLIENT_BROWSE = String.raw`  function loadBrowse(path) {
       h("label", null, allBox, "全選"),
       h("span", { class: "grow" }, picked.length ? "已選 " + picked.length + " 個項目" : ""),
       picked.length ? h("button", { type: "button", class: "danger", onclick: function () {
-        browse.del = { paths: picked.map(fullOf), dirs: picked.filter(function (e) { return e.kind === "dir"; }).map(fullOf), message: "", busy: false, error: null }; browse.mv = null; browse.notice = null; rerenderExt();
+        browse.del = { paths: picked.map(fullOf), dirs: picked.filter(function (e) { return e.kind === "dir"; }).map(fullOf), busy: false, error: null }; browse.mv = null; browse.notice = null; rerenderExt();
       } }, "刪除所選") : null,
       picked.length ? h("button", { type: "button", onclick: function () {
         startMove(picked.map(fullOf), picked.filter(function (e) { return e.kind === "dir"; }).map(fullOf));
@@ -364,10 +407,9 @@ export const CLIENT_BROWSE = String.raw`  function loadBrowse(path) {
     box.appendChild(h("div", null,
       h("h2", null, "瀏覽 SVN 目錄"),
       urlJumpBar(),
-      h("p", { class: "hint" }, "點資料夾進入；點檔案會回到主畫面，出現「開始編輯」的確認卡。PDF（👁）只能開啟檢視，不能編輯。在檔案或資料夾上按滑鼠右鍵，可以改名、移動、釘選。"),
+      h("p", { class: "hint" }, "點資料夾進入；點檔案會直接開始編輯（存檔並關閉後，會詢問要不要升級版本或改檔名）。只想看不想改，在檔案上按滑鼠右鍵選「唯讀檢視」（PDF 一律唯讀）。右鍵也能複製位置、改名、移動、釘選。"),
       browse.notice ? h("div", { class: browse.notice.error ? "msg" : "hint" }, browse.notice.text) : null,
       browse.del ? deleteBox(current) : null,
-      browse.mv ? moveBox(current) : null,
       projbar,
       renderFavBox(current.name, loadBrowse, null),
       h("div", { class: "crumbs" }, crumbs),

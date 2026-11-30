@@ -61,6 +61,22 @@ test("拒絕：空白、不是網址、不是 SVN 協定、不在任何已設定
   await assertEditError(resolveRemoteUrl(`${repoUrl}/u5/ghost/none.md`), "NOT_FOUND", /找不到/);
 });
 
+test("VisualSVN 網頁介面網址（/!/#專案/view/head/路徑）：從 # 後面取專案與路徑，中文與編碼都能還原", async () => {
+  seed("u7/1-PM/需求 說明.md", "x");
+  const origin = repoUrl.replace(/myrepo$/, "").replace(/[/]+$/, "").replace(/^(file:\/\/|[a-z+]+:\/\/[^/]*).*$/i, "$1");
+  const dirR = await resolveRemoteUrl(`${origin}/!/#myrepo/view/head/u7/1-PM`);
+  assert.deepEqual([dirR.connection, dirR.path, dirR.kind, dirR.dir], [CONN, "u7/1-PM", "dir", "u7/1-PM"]);
+  const fileR = await resolveRemoteUrl(`${origin}/!/#MYREPO/view/head/u7/1-PM/${encodeURIComponent("需求 說明.md")}`);
+  assert.deepEqual([fileR.path, fileR.kind, fileR.fileName], ["u7/1-PM/需求 說明.md", "file", "需求 說明.md"]);
+  const rootR = await resolveRemoteUrl(`${origin}/!/#myrepo/view/head/`);
+  assert.deepEqual([rootR.connection, rootR.path, rootR.kind], [CONN, "", "dir"]);
+});
+
+test("網頁介面網址：專案名稱對不上任何連線時，回「不在任何已設定的專案底下」", async () => {
+  const origin = repoUrl.replace(/^(file:\/\/|[a-z+]+:\/\/[^/]*).*$/i, "$1");
+  await assertEditError(resolveRemoteUrl(`${origin}/!/#no-such-repo/view/head/a`), "NOT_FOUND", /不在任何已設定/);
+});
+
 test("只讀取：解析網址不會產生新的 revision", async () => {
   seed("u6/a.md", "a");
   const rev = () => svn("info", "--show-item", "revision", repoUrl);

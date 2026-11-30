@@ -17,7 +17,7 @@
  * - 每次開啟／上傳／放棄都寫一行稽核紀錄（commit 訊息只記長度與前 80 字）。
  */
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, readdirSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, realpathSync, renameSync, rmSync, statSync } from "node:fs";
 import { appendFile, chmod, copyFile, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { getAuditLogPath, getEditTempDir, getLongSvnTimeoutMs, getSvnTimeoutMs } from "./config-store.js";
@@ -605,7 +605,8 @@ export async function commitEdit(id: string, message: string, upgrade?: UpgradeO
   if (upgrade && rename) throw new EditError("INVALID_INPUT", "升級版本與改檔名只能選一個（升級版本時，新版檔名可以自己修改）。");
   const session = await loadSession(id);
   // 說明不是必填：留空時自動補一句（SVN 的 commit 一定要有訊息）
-  if (!trimmed) trimmed = rename ? `更新並重新命名：${session.fileName} → ${(rename.newName ?? "").trim()}` : upgrade ? `升級版本：${session.fileName}` : `更新 ${session.fileName}`;
+  const ticketTag = session.ticket ? `[${session.ticket}] ` : "";
+  if (!trimmed) trimmed = ticketTag + (rename ? `更新並重新命名：${session.fileName} → ${(rename.newName ?? "").trim()}` : upgrade ? `升級版本：${session.fileName}` : `更新 ${session.fileName}`);
   const conn = await resolveConn(session.connectionId);
 
   return withWcLock(session.wcDir, async () => {
@@ -752,12 +753,45 @@ async function removeStaleViews(): Promise<void> {
   }
 }
 
+/** 剛匯出的檢視檔給閱讀程式多久的時間開啟（太早刪會讓還沒開起來的檔案消失）。 */
+export const VIEW_IDLE_GRACE_MS = 2 * 60 * 1000;
+
+/**
+ * 清掉「已經沒有程式在看」的檢視暫存資料夾（定時呼叫）。
+ * Windows 上只要有程式還開著資料夾裡的檔案（Word、Excel、PDF 閱讀器…），資料夾就改不了名字；
+ * 所以先試著改名——改得動代表沒人在用，才刪；改不動就略過，下一輪再看。超過寬限時間才會動手。
+ */
+export function sweepIdleViewDirs(graceMs: number = VIEW_IDLE_GRACE_MS): { removed: number } {
+  const base = getEditBaseDir();
+  let removed = 0;
+  let names: string[];
+  try {
+    names = readdirSync(base);
+  } catch {
+    return { removed };
+  }
+  for (const name of names) {
+    if (!name.startsWith(VIEW_DIR_PREFIX)) continue;
+    const dir = path.join(base, name);
+    try {
+      if (Date.now() - statSync(dir).mtimeMs < graceMs) continue;
+      const doomed = `${dir}-gone`;
+      renameSync(dir, doomed);
+      rmSync(doomed, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+      removed++;
+    } catch {
+      // 還有程式開著裡面的檔案（改名會失敗），或已經被清掉了：之後再試
+    }
+  }
+  return { removed };
+}
+
 /**
  * 把遠端檔案的最新版匯出到暫存資料夾給使用者「看」（不建立編輯項目、不上鎖、不會上傳任何東西）。
- * 只允許 VIEW_EXTENSIONS 內的類型；回傳匯出後的本機路徑，由呼叫端用預設程式開啟。
+ * 只允許 VIEW_EXTENSIONS 與 ALLOWED_EXTENSIONS 內的類型；回傳匯出後的本機路徑，由呼叫端用預設程式開啟。
  */
 export async function viewRemoteFile(params: { connectionId?: string; path: unknown }): Promise<{ path: string; revision: number }> {
-  const { subPath, fileName } = normalizeRemotePath(params.path, VIEW_EXTENSIONS, "檢視");
+  const { subPath, fileName } = normalizeRemotePath(params.path, new Set([...VIEW_EXTENSIONS, ...ALLOWED_EXTENSIONS]), "檢視");
   const conn = await resolveConn(params.connectionId);
   const fileUrl = buildFullUrl(conn.url, subPath);
   const info = await remoteInfo(conn, fileUrl);

@@ -201,7 +201,7 @@ export const CLIENT_UPLOAD = String.raw`  function cleanDir(p) { return (p || ""
     f.phase = "committing"; f.commitError = ""; f.commitStartedAt = Date.now(); importRerender();
     var commitStartedAt = f.commitStartedAt;
     var commitTimer = setInterval(updateProgressText, 1000);
-    return api("POST", "/api/import/commit", { batch: f.batch, connection: f.connection, targetDir: f.path, message: f.message, ticket: browse.ticket || undefined }).then(function (r) {
+    return api("POST", "/api/import/commit", { batch: f.batch, connection: f.connection, targetDir: f.path, message: "", ticket: browse.ticket || undefined }).then(function (r) {
       clearInterval(commitTimer);
       var skippedBad = f.unreadable.length;
       var parts = ["新增 " + r.added + " 個"];
@@ -275,9 +275,6 @@ export const CLIENT_UPLOAD = String.raw`  function cleanDir(p) { return (p || ""
     pathInput.value = f.path;
     var pickBtn = openerButton("pick", "從 SVN 選擇", "", !idle);
 
-    var messageInput = h("textarea", { placeholder: "說明這次上傳了什麼（選填，留空會自動補一句）", disabled: idle ? null : "disabled", oninput: function () { f.message = messageInput.value; } });
-    messageInput.value = f.message;
-
     var overwriteBox = null;
     if (f.phase === "planned" && f.plan) {
       // 有「遠端比本機新」的檔案排在最前面，並整體警告
@@ -333,7 +330,6 @@ export const CLIENT_UPLOAD = String.raw`  function cleanDir(p) { return (p || ""
       state.connections.length > 1 ? h("div", null, h("label", null, "連線"), connSelect) : null,
       h("label", null, "本機檔案或資料夾"), picker,
       h("label", null, "放到 SVN 的哪裡"), h("div", { class: "inline" }, pathInput, pickBtn),
-      h("label", null, "上傳說明（commit 訊息）"), messageInput,
       busyText ? h("div", { class: "hint", id: "importProgress" }, busyText) : null,
       overwriteBox, unreadableBox, commitFailBox,
       f.note ? h("div", { class: f.note.info ? "msg info" : "msg" }, f.note.text) : null,

@@ -3,7 +3,9 @@
 export const CLIENT_STATE = String.raw`  var TOKEN = "__EDIT_TOKEN__";
   var state = { connections: [], servers: [], repoPrefs: { starred: [], recent: {}, nicknames: {}, folders: {}, folderNicknames: {}, localPaths: {}, syncLocal: false }, sessions: [], svnAvailable: true, configured: false };
   var stateLoaded = false;
-  var messages = {};
+  /** 編輯項目上一輪「檔案是否還開著」，以及已經問過「升級／改名」的項目（用來偵測剛關檔的瞬間）。 */
+  var editWasOpen = {};
+  var editAsked = {};
   var cardNotes = {};
   var busy = {};
   var confirmDiscard = {};

@@ -73,11 +73,12 @@ async function assertDeletable(conn: SvnConnection, subPath: string, editingPath
 }
 
 export async function deleteRemoteFiles(params: DeleteParams): Promise<DeleteResult & { conn: SvnConnection }> {
-  const message = typeof params.message === "string" ? params.message.trim() : "";
-  if (!message) throw new EditError("INVALID_INPUT", "刪除說明（commit 訊息）不能是空的");
-  if (message.length > MAX_COMMIT_MESSAGE_LENGTH) throw new EditError("INVALID_INPUT", `刪除說明太長（上限 ${MAX_COMMIT_MESSAGE_LENGTH} 字）`);
+  const typed = typeof params.message === "string" ? params.message.trim() : "";
+  if (typed.length > MAX_COMMIT_MESSAGE_LENGTH) throw new EditError("INVALID_INPUT", `刪除說明太長（上限 ${MAX_COMMIT_MESSAGE_LENGTH} 字）`);
 
   const subPaths = normalizePaths(params);
+  // 說明不是必填：留空時自動補一句（SVN 的 commit 一定要有訊息）
+  const message = typed || (subPaths.length === 1 ? `刪除 ${subPaths[0]}` : `刪除 ${subPaths.length} 個項目`);
   const conn = await resolveConn(params.connectionId);
 
   try {

@@ -202,11 +202,10 @@ test("刪除（開關開啟、本地不是工作目錄）：遠端照刪，警�
   assert.match(result.localSync.message, /沒有 SVN 追蹤/);
 });
 
-test("刪除：說明必填；找不到、路徑跳出範圍都拒絕", async () => {
+test("刪除：說明選填；找不到、路徑跳出範圍都拒絕", async () => {
   seed("del/keep.md", "x\n");
   await configure({ sync: false, localPath: "" });
   const code = (c) => (e) => e instanceof EditError && e.code === c;
-  await assert.rejects(deleteRemoteFileAndSync({ connectionId: CONN, path: "del/keep.md", message: "   " }), code("INVALID_INPUT"));
   await assert.rejects(deleteRemoteFileAndSync({ connectionId: CONN, path: "del/nope.md", message: "x" }), code("NOT_FOUND"));
   await assert.rejects(deleteRemoteFileAndSync({ connectionId: CONN, path: "../etc/passwd", message: "x" }), code("INVALID_INPUT"));
   assert.ok(remoteExists("del/keep.md"), "被拒絕的刪除不會動到遠端");

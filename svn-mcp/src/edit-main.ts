@@ -13,7 +13,9 @@
 import { createEditServer } from "./edit-server.js";
 import { activateExistingWindow, openAppWindow } from "./edit-window.js";
 import { fillMissingRepoCaches, migrateLegacyConnections } from "./connections-store.js";
-import { cleanupTransientDirs, listEdits } from "./remote-edit-client.js";
+import { cleanupTransientDirs, listEdits, sweepIdleViewDirs } from "./remote-edit-client.js";
+
+const VIEW_SWEEP_INTERVAL_MS = 30_000;
 import { errorMessage } from "./util.js";
 
 const HOST = "127.0.0.1";
@@ -78,6 +80,8 @@ server.listen(PORT, HOST, () => {
   // 只有真的接手了這個埠（不是「已有另一個實例在跑」）才清理，免得清到另一個實例正在用的暫存
   cleanupTransientDirs();
   process.on("exit", () => cleanupTransientDirs());
+  // 唯讀檢視的暫存檔：看完（沒有程式還開著）就清掉，不用等到 svn-edit 重啟
+  setInterval(() => sweepIdleViewDirs(), VIEW_SWEEP_INTERVAL_MS).unref();
   // 舊版「每個 repo 一筆」的連線檔轉成「每個帳號一筆」（有變動前會先備份；已經是新格式就什麼都不做）
   migrateLegacyConnections()
     .then((r) => {
