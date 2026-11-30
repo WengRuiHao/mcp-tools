@@ -20,7 +20,7 @@ const LOCATOR_RE = /:\d+|\w+\s*\(/;
 
 const clean = (c: string | undefined): string => (c ?? "").replace(/[`*]/g, "").trim();
 const noSpace = (s: string): string => s.replace(/\s+/g, "");
-const scenarioKey = (s: string): string => FAILURE_SCENARIOS.find((x) => x.match.test(s))?.name ?? noSpace(s);
+export const scenarioKey = (s: string): string => FAILURE_SCENARIOS.find((x) => x.match.test(s))?.name ?? noSpace(s);
 
 /** 位置文字中的檔案路徑（去掉 ./ 與行號）；沒有回 null。 */
 function fileOf(location: string): string | null {
