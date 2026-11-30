@@ -4,6 +4,7 @@ import { multiModuleFieldsFor, prepareDependsOn } from "../work-item-modules.js"
 import { loadProjectFlowOverride } from "../workflow/load.js";
 import { loadWorkItem } from "./context.js";
 import type { WorkItemArgs } from "./schema.js";
+import { postmortemFields } from "./postmortem-fields.js";
 import { refreshIndexDoc } from "./index-doc.js";
 import { buildView, nextBlock } from "./view.js";
 
@@ -20,6 +21,8 @@ export async function handleCreate(a: WorkItemArgs): Promise<ToolReply> {
       ...f,
       workflow: "spec-first",
       ...(a.highRisk !== undefined ? { highRisk: a.highRisk } : {}),
+      ...(a.itemKind !== undefined ? { kind: a.itemKind } : {}),
+      ...(a.rootCauseLayer !== undefined ? { rootCauseLayer: a.rootCauseLayer } : {}),
       ...(a.modules !== undefined || dependsOn !== undefined ? { multiModule } : {}),
       ...(a.modules !== undefined ? { modules: a.modules } : {}),
       ...(dependsOn !== undefined ? { dependsOn } : {}),
@@ -32,7 +35,7 @@ export async function handleCreate(a: WorkItemArgs): Promise<ToolReply> {
   } catch (e) {
     throw new WorkItemActionError(`建立工作項目失敗：${errorMessage(e)}`);
   }
-  const base = { workItemId: created.id, dir: created.dir, baseline: f.baseline, scope: f.scope, hasDb: f.hasDb, ...(a.highRisk === true ? { highRisk: true } : {}), styleSource: created.styleSource, techSource: created.techSource };
+  const base = { workItemId: created.id, dir: created.dir, baseline: f.baseline, scope: f.scope, hasDb: f.hasDb, ...(a.highRisk === true ? { highRisk: true } : {}), ...postmortemFields(a.itemKind === "postmortem" ? a.rootCauseLayer : undefined), styleSource: created.styleSource, techSource: created.techSource };
   try {
     const ctx = await loadWorkItem(created.id);
     const v = await buildView(ctx);

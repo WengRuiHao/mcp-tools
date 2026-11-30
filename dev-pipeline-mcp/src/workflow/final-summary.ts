@@ -28,6 +28,8 @@ export interface FinalSummaryInput {
   hasDb: boolean | undefined;
   /** 高併發／高風險需求；只有 true 時才顯示一行，簡單需求的交付摘要逐字不變。 */
   highRisk?: boolean | undefined;
+  /** 事後檢討類型才有；只有給了才多顯示一行根因層，一般需求的交付摘要逐字不變。 */
+  postmortem?: { rootCauseLayer: string } | undefined;
   /** 畫面風格來源、技術來源（舊工作項目沒有就不給，顯示「無紀錄」）。 */
   styleSource?: string | undefined;
   techSource?: string | undefined;
@@ -109,6 +111,7 @@ function basicSection(i: FinalSummaryInput, completedAt: string | undefined): st
     `- 範圍：${(i.scope && SCOPE_TEXT[i.scope]) || NO_RECORD}`,
     `- 是否動資料庫：${yesNo}`,
     ...(i.highRisk === true ? ["- 高併發／高風險需求：是"] : []),
+    ...(i.postmortem ? [`- 事後檢討：根因落在「${i.postmortem.rootCauseLayer}」層`] : []),
     `- 畫面風格來源：${sourceText(i.styleSource, STYLE_SOURCE_LABELS)}`,
     `- 技術來源：${sourceText(i.techSource, TECH_SOURCE_LABELS)}`,
     `- 建立時間：${formatTime(i.createdAt)}`,

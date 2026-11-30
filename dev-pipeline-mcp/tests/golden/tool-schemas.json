@@ -1727,8 +1727,8 @@
  },
  "toolCount": 43,
  "work_item": {
-  "descriptionLength": 3898,
-  "descriptionSha256": "1e7d6143ceef6d6924eacf79298139e39511c969a69dea45719915cb79ecdf04",
+  "descriptionLength": 3986,
+  "descriptionSha256": "086ce12eb6a057ce0b420056b2727ceeeb7c49420db6104b437e555a0a18f126",
   "inputSchema": {
    "$schema": "http://json-schema.org/draft-07/schema#",
    "additionalProperties": false,
@@ -1856,6 +1856,14 @@
      "descriptionLength": 47,
      "descriptionSha256": "8322518111730b1e0feb728873d02aae62f480511a59ef29aa39bf7afc6c4347",
      "type": "boolean"
+    },
+    "itemKind": {
+     "descriptionLength": 66,
+     "descriptionSha256": "00ba2ea19df4ec101442114a1398ccca01fc261f83e0a7f831bf5bc30c9f5953",
+     "enum": [
+      "postmortem"
+     ],
+     "type": "string"
     },
     "kind": {
      "descriptionLength": 146,
@@ -1985,6 +1993,17 @@
      "descriptionSha256": "2909e8769674b08fcb6f3a02042735fcc319bc8d307c35fa11f379f67d7fdb4d",
      "type": "string"
     },
+    "rootCauseLayer": {
+     "descriptionLength": 84,
+     "descriptionSha256": "b2f50790e809f128fa6b2c1747ceceef77fa98a42a34853b0287c4c9dd4fea5b",
+     "enum": [
+      "需求",
+      "設計",
+      "模組邊界",
+      "系統"
+     ],
+     "type": "string"
+    },
     "scope": {
      "descriptionLength": 19,
      "descriptionSha256": "d8cf2c07642aac8848c20cdfcbb9533352c5f938b0da4737f58f5ca0a8b2927e",
@@ -2077,7 +2096,7 @@
    ],
    "type": "object"
   },
-  "paramCount": 42
+  "paramCount": 44
  },
  "write_project_file": {
   "descriptionLength": 352,

@@ -2,6 +2,7 @@ import { buildWhenContext, isSaConfirmed } from "../work-item-store.js";
 import { listProjectDocs } from "../project-docs-store.js";
 import { multiModuleFieldsFor, tableOverlapField } from "../work-item-modules.js";
 import { capacityWarningsField } from "./capacity-warnings.js";
+import { postmortemFields } from "./postmortem-fields.js";
 import { crossModuleRequestsField, legacyExceptionWarningsField, releaseWarningsField } from "./release-record.js";
 import { withoutHiddenHighRiskArtifacts } from "../workflow/high-risk-hidden.js";
 import { isStyleSourceLocked, isTechSourceLocked } from "../work-item-sources.js";
@@ -38,6 +39,7 @@ export async function handleGet(a: WorkItemArgs): Promise<ToolReply> {
     scope: s.scope,
     hasDb: s.has_db,
     ...(s.high_risk === true ? { highRisk: true } : {}),
+    ...postmortemFields(s.kind === "postmortem" ? s.root_cause_layer : undefined),
     styleSource: s.style_source ?? null,
     styleSourceLocked: isStyleSourceLocked(s),
     techSource: s.tech_source ?? null,

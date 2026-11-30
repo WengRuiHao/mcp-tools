@@ -101,6 +101,10 @@ export interface TicketStatus {
   has_db?: boolean;
   /** 高併發／高風險需求（SA 確認後鎖定）；只在 true 時才寫入，簡單需求的狀態檔不會多這個 key，同樣刻意不放進 NEW_STATUS。 */
   high_risk?: boolean;
+  /** 工作項目類型：只有事後檢討（postmortem）才有這個 key；一般需求沒有。 */
+  kind?: "postmortem";
+  /** 事後檢討的根因層（需求／設計／模組邊界／系統）；只有 kind 為 postmortem 才有。 */
+  root_cause_layer?: string;
   /** 本需求宣告會動到的模組（專案開了 multiModule 才有）；沒宣告就沒有這個 key。 */
   modules?: string[];
   /** 本需求依賴的其他工作項目編號（同專案、專案開了 multiModule 才有）；沒宣告就沒有這個 key。 */

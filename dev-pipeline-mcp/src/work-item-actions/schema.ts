@@ -28,6 +28,8 @@ export const workItemShape = {
   scope: z.enum(["frontend", "backend", "both"]).optional().describe("create／set_scope：範圍"),
   hasDb: z.boolean().optional().describe("create／set_scope：是否需要 DB 設計"),
   highRisk: z.boolean().optional().describe("create／set_scope：是否高併發／高風險需求（預設 false；SA 確認後鎖定）"),
+  itemKind: z.enum(["postmortem"]).optional().describe("create：工作項目類型；postmortem＝事後檢討（上線後事故），必須同時給 rootCauseLayer；不給就是一般需求"),
+  rootCauseLayer: z.enum(["需求", "設計", "模組邊界", "系統"]).optional().describe("create（itemKind=postmortem 必填）：事故的根因落在哪一層；建立後回覆與 get 會附對應的後續處理提示（改 SA／SD／模組地圖／架構決策書）"),
   modules: z.array(z.string()).optional().describe("create／set_scope：本需求會動到的模組名稱（最多 20 個，每個 60 字內）；只有專案 flow.json 開了 multiModule 才能給；SA 確認後鎖定；set_scope 給空陣列＝清除"),
   dependsOn: z.array(z.string()).optional().describe("create／set_scope：本需求依賴的其他工作項目編號（同專案，最多 10 個）；只有專案 flow.json 開了 multiModule 才能給；對方還沒完成時 get、set_scope、SA 確認與最終驗收會回 dependencyWarnings（只警告不擋）；set_scope 給空陣列＝清除"),
   styleSource: z.enum(["existing", "redesign", "new-guided", "new-select"]).optional().describe("create／set_scope：畫面風格來源 existing沿用現有｜redesign換新（既有系統）；new-guided全新有規範｜new-select全新待選（全新系統）；mockup 確認後鎖定。create 沒給時依預設值規則決定，翻新案必須明確給"),
