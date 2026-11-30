@@ -1,5 +1,6 @@
 import { updateStatus } from "../pipeline-store.js";
 import { CAPACITY_FILE, capacityDocProblems, parseCapacityAssumptions } from "../capacity-assumptions.js";
+import { CROSS_REQUESTS_FILE, crossRequestProblems, parseCrossRequests } from "../cross-module-requests.js";
 import { LEGACY_EXCEPTIONS_FILE, legacyExceptionProblems } from "../legacy-exceptions.js";
 import { MODULE_MAP_FILE, contractExampleProblems, glossaryProblems, interfaceChangeNotices, interfaceConditionProblems, parseContractExamples, moduleMapProblems, parseGlossary, parseModuleMap, parseScenarios, scenarioProblems } from "../module-map.js";
 import { getSection, parseSections, replaceSection, sectionSha256, singleSectionKey } from "../doc-sections.js";
@@ -29,6 +30,13 @@ const requireMarkdown = (filename: string): void => {
 };
 const listKeys = (text: string): string => parseSections(text).map((x) => x.key).join("、") || "（沒有任何段落）";
 const MAX_SECTION_RETRIES = 3;
+
+/** 跨模組請求文件的結構檢查；專案有模組地圖才核對對象模組。 */
+async function crossRequestDocProblems(projectDir: string, content: string): Promise<string[]> {
+  const map = await readProjectDoc(projectDir, MODULE_MAP_FILE).catch(() => null);
+  const names = map && map.exists ? parseModuleMap(map.content).map((m) => m.name) : undefined;
+  return crossRequestProblems(parseCrossRequests(content), names);
+}
 
 /** 段落式寫入：只比對該段版本，合併進最新的整份文件再寫入；整份在讀寫之間被別人改過就重新合併（最多 MAX_SECTION_RETRIES 次）。 */
 async function writeSection(projectDir: string, filename: string, section: string, newSection: string, expected: string | undefined): Promise<{ content: string; before: string; result: Awaited<ReturnType<typeof writeProjectDoc>> }> {
@@ -102,8 +110,9 @@ export async function handleProjectDocWrite(a: WorkItemArgs): Promise<ToolReply>
     const mapProblems = filename === MODULE_MAP_FILE ? [...moduleMapProblems(parseModuleMap(content), parseGlossary(content)), ...glossaryProblems(parseGlossary(content)), ...scenarioProblems(parseModuleMap(content), parseScenarios(content)), ...contractExampleProblems(parseModuleMap(content), parseContractExamples(content)), ...interfaceConditionProblems(content)] : [];
     const capacityProblems = filename === CAPACITY_FILE ? capacityDocProblems(parseCapacityAssumptions(content)) : [];
     const legacyProblems = filename === LEGACY_EXCEPTIONS_FILE ? legacyExceptionProblems(content) : [];
+    const requestProblems = filename === CROSS_REQUESTS_FILE ? await crossRequestDocProblems(projectDir, content) : [];
     const notices = filename === MODULE_MAP_FILE ? interfaceChangeNotices(before, content) : [];
-    return okReply({ workItemId: id, doc: filename, sha256: result.sha256, bytes: result.bytes, changed: result.changed, ...(mapProblems.length > 0 ? { moduleMapWarnings: mapProblems } : {}), ...(notices.length > 0 ? { interfaceChangeNotices: notices } : {}), ...(capacityProblems.length > 0 ? { capacityWarnings: capacityProblems } : {}), ...(legacyProblems.length > 0 ? { legacyExceptionWarnings: legacyProblems } : {}), ...(indexWarning ? { indexWarning } : {}) });
+    return okReply({ workItemId: id, doc: filename, sha256: result.sha256, bytes: result.bytes, changed: result.changed, ...(mapProblems.length > 0 ? { moduleMapWarnings: mapProblems } : {}), ...(notices.length > 0 ? { interfaceChangeNotices: notices } : {}), ...(capacityProblems.length > 0 ? { capacityWarnings: capacityProblems } : {}), ...(legacyProblems.length > 0 ? { legacyExceptionWarnings: legacyProblems } : {}), ...(requestProblems.length > 0 ? { crossModuleRequestWarnings: requestProblems } : {}), ...(indexWarning ? { indexWarning } : {}) });
   }
   return okReply({ workItemId: id, doc: filename, sha256: result.sha256, bytes: result.bytes, changed: result.changed });
 }

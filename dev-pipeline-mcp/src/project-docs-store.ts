@@ -25,6 +25,7 @@ export const PROJECT_DOC_NAMES: readonly string[] = Object.freeze([
   "capacity-assumptions.md",
   "release-register.md",
   "legacy-exceptions.md",
+  "cross-module-requests.md",
 ]);
 
 export class ProjectDocConflictError extends Error {

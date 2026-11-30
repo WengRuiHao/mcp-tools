@@ -1,5 +1,6 @@
 import { RELEASE_FILE, DEFAULT_RELEASE_DAYS, addDays, formatReleaseLine, isIsoDate, overdueReleases, parseReleases } from "../release-register.js";
 import { readProjectDoc, writeProjectDoc } from "../project-docs-store.js";
+import { CROSS_REQUESTS_FILE, parseCrossRequests, requestsFor } from "../cross-module-requests.js";
 import { LEGACY_EXCEPTIONS_FILE, overdueLegacyExceptions } from "../legacy-exceptions.js";
 import { WorkItemActionError, errorMessage } from "./common.js";
 
@@ -43,4 +44,14 @@ export async function legacyExceptionWarningsField(projectDir: string | null | u
   if (!doc || !doc.exists) return {};
   const over = overdueLegacyExceptions(doc.content, todayIso(now));
   return over.length > 0 ? { legacyExceptionWarnings: over } : {};
+}
+
+/** get 用：跨模組請求文件裡與這個工作項目相關的才回 crossModuleRequests（incoming＝別人對我的模組的待受理請求，outgoing＝我提的還沒結案）；沒有文件、沒有相關請求都不多欄位。 */
+export async function crossModuleRequestsField(projectDir: string | null | undefined, selfId: string, modules: readonly string[] | undefined): Promise<{ crossModuleRequests?: { incoming?: Array<{ from: string; module: string; content: string }>; outgoing?: Array<{ module: string; content: string; status: string }> } }> {
+  if (!projectDir) return {};
+  const doc = await readProjectDoc(projectDir, CROSS_REQUESTS_FILE).catch(() => null);
+  if (!doc || !doc.exists) return {};
+  const { incoming, outgoing } = requestsFor(parseCrossRequests(doc.content), selfId, modules ?? []);
+  if (incoming.length === 0 && outgoing.length === 0) return {};
+  return { crossModuleRequests: { ...(incoming.length > 0 ? { incoming: incoming.map((r) => ({ from: r.workItemId, module: r.module, content: r.content })) } : {}), ...(outgoing.length > 0 ? { outgoing: outgoing.map((r) => ({ module: r.module, content: r.content, status: r.status ?? "" })) } : {}) } };
 }

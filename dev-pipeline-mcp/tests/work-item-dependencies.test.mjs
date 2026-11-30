@@ -220,3 +220,25 @@ test("1M 模組完成提示：最終驗收通過時，宣告的開發中模組�
   assert.equal(await readFile(mapFile, "utf-8"), map, "不自動改寫模組地圖");
   assert.deepEqual(await moduleCompletionHints(await newProject(false), a.workItemId, ["訂單"]), [], "沒開 multiModule 不提示");
 });
+
+test("1M 跨模組請求：寫入檢查回 crossModuleRequestWarnings；get 讓提出方與對象模組的功能看到各自相關的請求", async () => {
+  const p = await newProject(true);
+  await mkdir(path.join(p, ".dev-pipeline", "project-docs"), { recursive: true });
+  await writeFile(path.join(p, ".dev-pipeline", "project-docs", "module-map.md"), "## 模組：庫存\n- 負責人：小陳\n\n## 模組：訂單\n- 負責人：小李\n");
+  const a = (await create(p, { title: "A 提出方", modules: ["訂單"] })).json;
+  const b = (await create(p, { title: "B 庫存的功能", modules: ["庫存"] })).json;
+  const quiet = await env.call({ action: "get", workItemId: b.workItemId });
+  assert.ok(!("crossModuleRequests" in quiet.json), "沒有請求文件不多欄位");
+  const doc = `- ${a.workItemId}｜庫存｜扣庫存介面加批次欄位｜狀態：待受理\n- ${a.workItemId}｜不存在的模組｜內容｜狀態：待受理\n`;
+  const w = await env.call({ action: "project_doc_write", workItemId: a.workItemId, filename: "cross-module-requests.md", content: doc });
+  assert.equal(w.isError, false, w.text);
+  assert.equal(w.json.crossModuleRequestWarnings.length, 1);
+  assert.match(w.json.crossModuleRequestWarnings[0], /不存在的模組.*模組地圖/);
+  const forB = (await env.call({ action: "get", workItemId: b.workItemId })).json;
+  assert.equal(forB.crossModuleRequests.incoming.length, 1);
+  assert.equal(forB.crossModuleRequests.incoming[0].from, a.workItemId);
+  assert.ok(!("outgoing" in forB.crossModuleRequests) || forB.crossModuleRequests.outgoing.length === 0);
+  const forA = (await env.call({ action: "get", workItemId: a.workItemId })).json;
+  assert.equal(forA.crossModuleRequests.outgoing.length, 2);
+  assert.ok(!("incoming" in forA.crossModuleRequests) || forA.crossModuleRequests.incoming.length === 0);
+});

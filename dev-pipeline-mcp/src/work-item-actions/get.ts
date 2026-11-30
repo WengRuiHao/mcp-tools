@@ -2,7 +2,7 @@ import { buildWhenContext, isSaConfirmed } from "../work-item-store.js";
 import { listProjectDocs } from "../project-docs-store.js";
 import { multiModuleFieldsFor, tableOverlapField } from "../work-item-modules.js";
 import { capacityWarningsField } from "./capacity-warnings.js";
-import { legacyExceptionWarningsField, releaseWarningsField } from "./release-record.js";
+import { crossModuleRequestsField, legacyExceptionWarningsField, releaseWarningsField } from "./release-record.js";
 import { withoutHiddenHighRiskArtifacts } from "../workflow/high-risk-hidden.js";
 import { isStyleSourceLocked, isTechSourceLocked } from "../work-item-sources.js";
 import { need, okReply, type ToolReply } from "./common.js";
@@ -60,6 +60,7 @@ export async function handleGet(a: WorkItemArgs): Promise<ToolReply> {
     ...(await capacityWarningsField(s.project_dir, s.high_risk)),
     ...(await releaseWarningsField(s.project_dir)),
     ...(await legacyExceptionWarningsField(s.project_dir)),
+    ...(await crossModuleRequestsField(s.project_dir, ctx.id, s.modules)),
     ...(await listDeliverables(ctx.dir, withoutHiddenHighRiskArtifacts(v.def, buildWhenContext(s)))),
     ...nextBlock(v),
   });
