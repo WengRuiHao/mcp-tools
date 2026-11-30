@@ -30,6 +30,8 @@ export interface FinalSummaryInput {
   highRisk?: boolean | undefined;
   /** 事後檢討類型才有；只有給了才多顯示一行根因層，一般需求的交付摘要逐字不變。 */
   postmortem?: { rootCauseLayer: string } | undefined;
+  /** 需要使用者處理的事項（放行、逾期提醒、殘留檔等）；非空才在報告最上面多一個「需要你處理」區，其餘各節標為「僅供參考」，空陣列或沒給則報告逐字不變。 */
+  attention?: readonly string[] | undefined;
   /** 畫面風格來源、技術來源（舊工作項目沒有就不給，顯示「無紀錄」）。 */
   styleSource?: string | undefined;
   techSource?: string | undefined;
@@ -255,12 +257,18 @@ function traceabilitySection(rows: FinalSummaryInput["traceability"]): string[] 
   ];
 }
 
+function attentionSection(items: readonly string[] | undefined): string[] {
+  if (!items || items.length === 0) return [];
+  return ["## 需要你處理", "", ...items.map((t) => `- ${oneLine(t)}`), "", "## 以下僅供參考", ""];
+}
+
 /** 完整報告字串。第五節只有工作項目目錄內有 dup-report.md 才會出現。 */
 export function buildFinalSummary(i: FinalSummaryInput): string {
   const completedAt = i.progress?.gates["final-acceptance"]?.at;
   return [
     `# 最終驗收整理報告：${i.title ? oneLine(i.title) : i.workItemId}`,
     "",
+    ...attentionSection(i.attention),
     ...basicSection(i, completedAt),
     ...timelineSection(i),
     ...hardStopSection(i),

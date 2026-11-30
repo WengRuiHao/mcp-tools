@@ -1,3 +1,4 @@
+import { attentionItems } from "./summary-attention.js";
 import { readFile, readdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { TicketStatus } from "../pipeline-store.js";
@@ -56,6 +57,7 @@ async function collectInput(dir: string, status: TicketStatus, def: WorkflowDefi
   const delivered = deliverablePaths(def);
   const internal = internalPaths(withoutHiddenHighRiskArtifacts(def, buildWhenContext(status)));
   const files = await Promise.all([...new Set([...artifactPaths(artifacts), ...delivered, ...internal])].map((p) => measure(dir, p)));
+  const stackdumpPaths = await findStackdumps(dir, status.project_dir);
   return {
     workItemId: id,
     title: status.name,
@@ -77,7 +79,8 @@ async function collectInput(dir: string, status: TicketStatus, def: WorkflowDefi
     dupReport: await readOptional(path.join(dir, "dup-report.md")),
     deliverablePaths: delivered,
     internalPaths: internal,
-    stackdumpPaths: await findStackdumps(dir, status.project_dir),
+    stackdumpPaths,
+    attention: await attentionItems({ projectDir: status.project_dir, workItemId: id, highRisk: status.high_risk === true, stackdumpCount: stackdumpPaths.length, dependsOn: status.depends_on, modules: status.modules }).catch(() => []),
     traceability: await collectTraceability(dir, status.high_risk === true),
   };
 }
