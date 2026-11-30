@@ -18,6 +18,7 @@ import { sdImplWarnings } from "./sd-impl-warnings.js";
 import { testTraceabilityWarningsFor } from "./traceability-warnings.js";
 import { hasTechCandidates } from "../workflow/tech-stack-check.js";
 import { readOptionalText } from "./sd-impl-warnings.js";
+import { architectureDecisionProblems } from "./architecture-decision-check.js";
 import { stackdumpWarning } from "./stackdump.js";
 import type { WorkItemArgs } from "./schema.js";
 import { nextBlock, viewFor } from "./view.js";
@@ -70,7 +71,8 @@ export async function handleDone(a: WorkItemArgs): Promise<ToolReply> {
   const { def, overrideApplied } = await loadEffectiveDef(ctx.status);
   assertAvailable(ctx.status, def, overrideApplied, roleId);
   const basic = await checkDeliverables(ctx.dir, roleId, def, { techSource: ctx.status.tech_source, highRisk: ctx.status.high_risk === true, modules: ctx.status.modules, projectDir: ctx.status.project_dir, baseline: ctx.status.baseline, selectedStyle: effectiveSelectedStyle(ctx.status), legacy: isLegacyLayout(ctx.status) });
-  const problems = basic.length > 0 ? basic : await checkDuplicatesOnDone(ctx.dir, ctx.status.project_dir, roleId, def);
+  const archProblems = basic.length === 0 ? await architectureDecisionProblems(ctx.status.project_dir, ctx.id, roleId) : [];
+  const problems = basic.length > 0 ? basic : archProblems.length > 0 ? archProblems : await checkDuplicatesOnDone(ctx.dir, ctx.status.project_dir, roleId, def);
   if (problems.length > 0) throw new WorkItemActionError(`交件檢查未通過，角色「${roleId}」未標記完成：${problems.join("；")}`, { problems });
   const upstream = await recheckChangedRoles(ctx.dir, ctx.status, def, roleId, effectiveSelectedStyle(ctx.status));
   if (upstream.problems.length > 0) throw new WorkItemActionError(`交件檢查未通過，角色「${roleId}」未標記完成：${upstream.problems.join("；")}`, { problems: upstream.problems });

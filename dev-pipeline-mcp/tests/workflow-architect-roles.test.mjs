@@ -78,6 +78,20 @@ test("工具：技術確認後輪到 arch-pre；交件前必須有 architecture.
   assert.equal(noFile.isError, true);
   assert.match(JSON.stringify(noFile.json), /architecture\.md/);
   await writeFile(path.join(c.dir, "architecture.md"), "## 架構來源\n全新決策\n");
+  const noDecision = await env.call({ action: "done", workItemId: id, roleId: "arch-pre" });
+  assert.equal(noDecision.isError, true, "全新系統還要把決策寫進專案層架構決策書");
+  assert.match(JSON.stringify(noDecision.json), /architecture-decisions\.md/);
+  assert.match(JSON.stringify(noDecision.json), new RegExp(`決策：${id}`));
+  const emptyDecision = await env.call({ action: "project_doc_write", workItemId: id, filename: "architecture-decisions.md", section: `決策：${id}`, content: `## 決策：${id}
+` });
+  assert.equal(emptyDecision.isError, false, JSON.stringify(emptyDecision.json));
+  assert.equal((await env.call({ action: "done", workItemId: id, roleId: "arch-pre" })).isError, true, "只有標題沒有內容不算");
+  const sha = (await env.call({ action: "project_doc_read", workItemId: id, filename: "architecture-decisions.md", section: `決策：${id}` })).json.sectionSha256;
+  const wrote = await env.call({ action: "project_doc_write", workItemId: id, filename: "architecture-decisions.md", section: `決策：${id}`, content: `## 決策：${id}
+- 資料庫：PostgreSQL 16，理由：交易一致性
+- 不用 MQ，理由：尖峰 50 TPS 同步即可
+`, expectedSectionSha256: sha });
+  assert.equal(wrote.isError, false, JSON.stringify(wrote.json));
   const ok = await env.call({ action: "done", workItemId: id, roleId: "arch-pre" });
   assert.equal(ok.isError, false, JSON.stringify(ok.json));
   const after = await env.call({ action: "get", workItemId: id });

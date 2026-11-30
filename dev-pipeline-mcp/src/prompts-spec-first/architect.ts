@@ -2,7 +2,7 @@ import { WORK_ITEM_TOOL_HINT, type RoleSections } from "./common.js";
 
 /**
  * 架構師（高風險需求才啟用）：arch-pre（全新系統，SA 之前）與 arch-post（既有系統，SA 之後）共用這份說明與同一個產出物 architecture.md。
- * 批次 1 只定義角色與說明；architecture.md 的章節與內容檢查在批次 1b 補上。
+ * 批次 1 定義角色與說明；全新系統另有專案層架構決策書的段落檢查；architecture.md 的章節與內容檢查在批次 1b 補上。
  */
 export const ARCHITECT: RoleSections = {
   title: "架構師",
@@ -13,8 +13,9 @@ export const ARCHITECT: RoleSections = {
     "全新系統（arch-pre，在 SA 之前）：非功能需求的目標數字由使用者直接回答，不足就停下來問",
     "既有系統（arch-post，在 SA 之後）：01-sa.md 的非功能需求、baseline.md 的「現有技術棧」與 impact.md；現有架構已能撐住就沿用",
   ],
-  outputs: ["architecture.md：建議章節「## 架構來源」（全新決策或沿用現有）「## 資料庫」「## MQ 與傳遞語意」「## 快取與一致性」「## 分區與鎖」「## 語言與框架衝突檢查」「## 取捨表」（被否決方案、理由、重新評估條件）"],
+  outputs: ["architecture.md：建議章節「## 架構來源」（全新決策或沿用現有）「## 資料庫」「## MQ 與傳遞語意」「## 快取與一致性」「## 分區與鎖」「## 語言與框架衝突檢查」「## 取捨表」（被否決方案、理由、重新評估條件）", "全新系統（arch-pre）另要把決策寫進專案層 architecture-decisions.md 的「## 決策：<工作項目編號>」段落（用 project_doc_write 帶 section；該段已存在要帶 expectedSectionSha256），交件時程式會檢查這一段有內容"],
   steps: [
+    "全新系統（arch-pre）：architecture.md 寫好後，把同樣的決策（資料庫、MQ、一致性、分區與鎖與各自的理由）寫進專案層 architecture-decisions.md 的「## 決策：<工作項目編號>」段落，讓之後所有功能都看得到；既有系統（arch-post）有新決策時也建議同步寫入。",
     "先確認自己是哪一種：全新系統是決策者，既有系統是符合性檢查者，不要混用。",
     "全新系統：依非功能需求數字選資料庫種類與版本，決定是否用 MQ（傳遞語意、重複投遞、排序、重試與死信、積壓上限）、快取與一致性模型（強一致或最終一致）、分區鍵與鎖策略；每個決定都寫理由。",
     "既有系統：資料庫種類沿用 baseline.md；判斷現有架構撐得住嗎、要不要加 MQ 或快取；沒有新決策就在「## 架構來源」寫「沿用現有，無需新增」。",
