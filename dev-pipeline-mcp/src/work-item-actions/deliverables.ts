@@ -12,6 +12,7 @@ import { checkSaImages, SA_FILE_NAME, validateImageRef } from "../workflow/sa-im
 import { checkSaNoCode } from "../workflow/sa-no-code-check.js";
 import { checkSaStandard } from "../workflow/sa-standard-check.js";
 import { checkSdLayers } from "../workflow/sd-layer-check.js";
+import { checkArchitecture } from "../workflow/architecture-check.js";
 import { checkSdRollout } from "../workflow/sd-rollout-check.js";
 import { checkSaRequirementIds, checkSdTraceability, parseSaRequirementIds } from "../workflow/traceability-check.js";
 import { checkSdStructure, hasTableSchemas } from "../workflow/sd-structure-check.js";
@@ -141,6 +142,13 @@ async function checkSd(dir: string, def: WorkflowDefinition, projectDir: string 
   }
 }
 
+/** 架構師交件：architecture.md 的內容檢查（缺檔由一般交件檢查回報）。 */
+async function checkArch(dir: string, def: WorkflowDefinition, roleId: "arch-pre" | "arch-post"): Promise<string[]> {
+  const file = def.artifacts.find((a) => a.id === "arch")?.file;
+  const text = file ? await readOptional(path.join(dir, file)) : undefined;
+  return text === undefined ? [] : checkArchitecture(text, roleId === "arch-pre" ? "pre" : "post").map((v) => `架構檢查未通過：${v}`);
+}
+
 /** 後端工程師交件：impl-be.md 的 API 落地清單與 SD 三層宣告比對，有專案目錄再檢查實際檔案。 */
 async function checkLayers(dir: string, def: WorkflowDefinition, projectDir: string | null | undefined): Promise<string[]> {
   const sdFile = def.artifacts.find((a) => a.id === "sd")?.file;
@@ -233,6 +241,7 @@ export async function checkDeliverables(dir: string, roleId: string, def: Workfl
   if (roleId === "sd-analyst") problems.push(...(await checkSd(dir, def, ctx.projectDir, ctx.legacy === true, ctx.highRisk === true)));
   if (roleId === "sd-analyst") problems.push(...(await sdModuleMapProblems(dir, ctx.projectDir, ctx.modules, ctx.highRisk === true).catch((e) => [`模組地圖檢查失敗：${e instanceof Error ? e.message : String(e)}`])));
   if (roleId === "backend-engineer") problems.push(...(await checkLayers(dir, def, ctx.projectDir)));
+  if (roleId === "arch-pre" || roleId === "arch-post") problems.push(...(await checkArch(dir, def, roleId)));
   problems.push(...checkPointers(dir, roleId, def, ctx.legacy === true));
   problems.push(...(await checkReuse(dir, roleId, def)));
   if (roleId === "baseline-survey" || roleId === "tech-selector") problems.push(...(await checkTech(dir, roleId, ctx.techSource, ctx.highRisk === true)));

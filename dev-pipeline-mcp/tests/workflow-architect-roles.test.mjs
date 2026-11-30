@@ -77,7 +77,12 @@ test("工具：技術確認後輪到 arch-pre；交件前必須有 architecture.
   const noFile = await env.call({ action: "done", workItemId: id, roleId: "arch-pre" });
   assert.equal(noFile.isError, true);
   assert.match(JSON.stringify(noFile.json), /architecture\.md/);
+  const FULL_ARCH = ["## 架構來源", "全新決策", "", "## 資料庫", "- PostgreSQL 16，理由：交易一致性", "", "## MQ 與傳遞語意", "- 不用 MQ，理由：尖峰 50 TPS 同步即可", "", "## 快取與一致性", "- 不用快取，強一致", "", "## 分區與鎖", "- 依訂單編號分區，悲觀鎖", "", "## 語言與框架衝突檢查", "- 執行緒模型與記憶體需求沒有衝突", "", "## 取捨表", "| 被否決方案 | 理由 | 重新評估條件 |", "|---|---|---|", "| MongoDB | 需要多表交易 | 尖峰超過 1000 TPS |", ""].join("\n");
   await writeFile(path.join(c.dir, "architecture.md"), "## 架構來源\n全新決策\n");
+  const thin = await env.call({ action: "done", workItemId: id, roleId: "arch-pre" });
+  assert.equal(thin.isError, true, "只有架構來源一節不算完整的全新決策");
+  assert.match(JSON.stringify(thin.json), /架構檢查未通過/);
+  await writeFile(path.join(c.dir, "architecture.md"), FULL_ARCH);
   const noDecision = await env.call({ action: "done", workItemId: id, roleId: "arch-pre" });
   assert.equal(noDecision.isError, true, "全新系統還要把決策寫進專案層架構決策書");
   assert.match(JSON.stringify(noDecision.json), /architecture-decisions\.md/);
