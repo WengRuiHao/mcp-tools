@@ -242,3 +242,26 @@ test("1M 跨模組請求：寫入檢查回 crossModuleRequestWarnings；get 讓�
   assert.equal(forA.crossModuleRequests.outgoing.length, 2);
   assert.ok(!("incoming" in forA.crossModuleRequests) || forA.crossModuleRequests.incoming.length === 0);
 });
+
+test("1M 下線影響清單：decommission_check 列出依賴方、進行中功能與待處理請求；沒有地圖或沒指定模組會拒絕", async () => {
+  const p = await newProject(true);
+  const a = (await create(p, { title: "下線功能", modules: ["庫存"] })).json;
+  const noMap = await env.call({ action: "decommission_check", workItemId: a.workItemId, module: "庫存" });
+  assert.equal(noMap.isError, true);
+  assert.match(noMap.text, /模組地圖/);
+  await mkdir(path.join(p, ".dev-pipeline", "project-docs"), { recursive: true });
+  await writeFile(path.join(p, ".dev-pipeline", "project-docs", "module-map.md"), "## 模組：庫存\n- 負責人：小陳\n- 擁有資料表：stock\n\n## 模組：訂單\n- 負責人：小李\n- 依賴模組：庫存\n\n## 模組：舊匯入\n- 負責人：小王\n");
+  const noModule = await env.call({ action: "decommission_check", workItemId: a.workItemId });
+  assert.equal(noModule.isError, true);
+  const r = await env.call({ action: "decommission_check", workItemId: a.workItemId, module: "庫存" });
+  assert.equal(r.isError, false, r.text);
+  assert.equal(r.json.canDecommission, false);
+  assert.deepEqual(r.json.dependents, ["訂單"]);
+  const b = (await create(p, { title: "另一個動舊匯入", modules: ["舊匯入"] })).json;
+  const busy = await env.call({ action: "decommission_check", workItemId: a.workItemId, module: "舊匯入" });
+  assert.equal(busy.json.canDecommission, false, "進行中的功能 b 還在動它");
+  assert.ok(busy.json.blockers.some((x) => x.includes(b.workItemId)));
+  await finish(b.dir);
+  const clear = await env.call({ action: "decommission_check", workItemId: a.workItemId, module: "舊匯入" });
+  assert.equal(clear.json.canDecommission, true, JSON.stringify(clear.json));
+});

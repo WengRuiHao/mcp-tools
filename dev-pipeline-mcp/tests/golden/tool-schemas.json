@@ -1727,8 +1727,8 @@
  },
  "toolCount": 43,
  "work_item": {
-  "descriptionLength": 3789,
-  "descriptionSha256": "ade9a6ef2539587cdc494a03a46222e2d424e59b111394d9875c35c71c09d5d8",
+  "descriptionLength": 3898,
+  "descriptionSha256": "1e7d6143ceef6d6924eacf79298139e39511c969a69dea45719915cb79ecdf04",
   "inputSchema": {
    "$schema": "http://json-schema.org/draft-07/schema#",
    "additionalProperties": false,
@@ -1739,8 +1739,8 @@
      "type": "boolean"
     },
     "action": {
-     "descriptionLength": 163,
-     "descriptionSha256": "1eac4f2337c94cf6d181f770b574bd8337179eea8869fc74b2a7332cc3880f94",
+     "descriptionLength": 182,
+     "descriptionSha256": "31a8ba73de1efe64a4fcfe730c271b82c45d31cf346be852f0403f232659f153",
      "enum": [
       "create",
       "get",
@@ -1757,7 +1757,8 @@
       "template",
       "deliver",
       "project_doc_read",
-      "project_doc_write"
+      "project_doc_write",
+      "decommission_check"
      ],
      "type": "string"
     },
@@ -1864,6 +1865,11 @@
       "mermaid",
       "docx"
      ],
+     "type": "string"
+    },
+    "module": {
+     "descriptionLength": 130,
+     "descriptionSha256": "dd79f353ac83e2090b31d5fa652a173c4bf1d87570997132ef683b680ee713e9",
      "type": "string"
     },
     "modules": {
@@ -2071,7 +2077,7 @@
    ],
    "type": "object"
   },
-  "paramCount": 41
+  "paramCount": 42
  },
  "write_project_file": {
   "descriptionLength": 352,
