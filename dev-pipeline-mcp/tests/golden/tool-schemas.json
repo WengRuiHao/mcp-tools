@@ -1727,8 +1727,8 @@
  },
  "toolCount": 43,
  "work_item": {
-  "descriptionLength": 4208,
-  "descriptionSha256": "fc7d6f1c288222a3aca7bc86e77bf17388d3aa3b96db30a24c12dcf6ac2848f3",
+  "descriptionLength": 4310,
+  "descriptionSha256": "201d9297e1670addb7a56abd03c50baa2556d68dbe5055a9b3c8633a3393fc52",
   "inputSchema": {
    "$schema": "http://json-schema.org/draft-07/schema#",
    "additionalProperties": false,

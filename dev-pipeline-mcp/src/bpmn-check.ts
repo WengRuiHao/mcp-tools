@@ -2,7 +2,7 @@
 // 只檢查結構（起點終點、閘道條件、無死路、任務屬於泳道、訊息有發送者與接收者）；流程設計得好不好由架構師與使用者判斷。
 // bpmn-moddle 主入口沒有附型別宣告，這裡只用到的部分自己宣告。
 
-interface ModdleNode {
+export interface ModdleNode {
   $type: string;
   id?: string;
   name?: string;
@@ -19,12 +19,12 @@ interface ModdleInstance {
 const TASK_TYPES = ["bpmn:Task", "bpmn:UserTask", "bpmn:ServiceTask", "bpmn:SendTask", "bpmn:ReceiveTask", "bpmn:ManualTask", "bpmn:ScriptTask", "bpmn:BusinessRuleTask", "bpmn:SubProcess", "bpmn:CallActivity"];
 const GATEWAY_TYPES = ["bpmn:ExclusiveGateway", "bpmn:InclusiveGateway", "bpmn:ParallelGateway", "bpmn:EventBasedGateway", "bpmn:ComplexGateway"];
 const EVENT_TYPES = ["bpmn:StartEvent", "bpmn:EndEvent", "bpmn:IntermediateCatchEvent", "bpmn:IntermediateThrowEvent", "bpmn:BoundaryEvent"];
-const FLOW_NODE_TYPES = [...TASK_TYPES, ...GATEWAY_TYPES, ...EVENT_TYPES];
+export const FLOW_NODE_TYPES = [...TASK_TYPES, ...GATEWAY_TYPES, ...EVENT_TYPES];
 const CONDITIONAL_GATEWAYS = ["bpmn:ExclusiveGateway", "bpmn:InclusiveGateway"];
 
-const list = (v: unknown): ModdleNode[] => (Array.isArray(v) ? (v as ModdleNode[]) : []);
+export const list = (v: unknown): ModdleNode[] => (Array.isArray(v) ? (v as ModdleNode[]) : []);
 const label = (n: ModdleNode): string => (n.name && n.name.trim() !== "" ? `「${n.name.trim()}」` : `「${n.id ?? n.$type}」`);
-const refId = (v: unknown): string | undefined => (typeof v === "object" && v !== null ? (v as ModdleNode).id : typeof v === "string" ? v : undefined);
+export const refId = (v: unknown): string | undefined => (typeof v === "object" && v !== null ? (v as ModdleNode).id : typeof v === "string" ? v : undefined);
 
 async function parse(xml: string): Promise<ModdleResult> {
   const mod = (await import("bpmn-moddle")) as unknown as { BpmnModdle: new () => ModdleInstance };

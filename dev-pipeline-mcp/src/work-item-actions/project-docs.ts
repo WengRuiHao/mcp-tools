@@ -1,12 +1,16 @@
 import { updateStatus } from "../pipeline-store.js";
 import { CAPACITY_FILE, capacityDocProblems, parseCapacityAssumptions } from "../capacity-assumptions.js";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { checkBpmn } from "../bpmn-check.js";
+import { layoutBpmn } from "../bpmn-layout.js";
+import { buildBpmnViewerHtml } from "../bpmn-view.js";
 import { CROSS_REQUESTS_FILE, crossRequestProblems, parseCrossRequests } from "../cross-module-requests.js";
 import { LEGACY_EXCEPTIONS_FILE, legacyExceptionProblems } from "../legacy-exceptions.js";
 import { MODULE_MAP_FILE, contractExampleProblems, glossaryProblems, interfaceChangeNotices, interfaceConditionProblems, parseContractExamples, moduleMapProblems, parseGlossary, parseModuleMap, parseScenarios, scenarioProblems } from "../module-map.js";
 import { getSection, parseSections, replaceSection, sectionSha256, singleSectionKey } from "../doc-sections.js";
 import { refreshIndexDoc } from "./index-doc.js";
-import { PROJECT_DOC_NAMES, ProjectDocConflictError, isProjectDocName, listProjectDocs, readProjectDoc, writeProjectDoc } from "../project-docs-store.js";
+import { PROJECT_DOCS_DIR, PROJECT_DOC_NAMES, ProjectDocConflictError, isProjectDocName, listProjectDocs, readProjectDoc, writeProjectDoc } from "../project-docs-store.js";
 import { WorkItemActionError, errorMessage, need, okReply, type ToolReply } from "./common.js";
 import { loadWorkItem } from "./context.js";
 import type { WorkItemArgs } from "./schema.js";
@@ -32,6 +36,26 @@ const requireMarkdown = (filename: string): void => {
 const listKeys = (text: string): string => parseSections(text).map((x) => x.key).join("、") || "（沒有任何段落）";
 const MAX_SECTION_RETRIES = 3;
 const BPMN_FILE = "system-bpmn.bpmn";
+const BPMN_VIEW_FILE = "system-bpmn.html";
+
+/** 寫入系統 BPMN 後順便產出獨立的 HTML 檢視檔（同資料夾）；.bpmn 本身不動。BPMN 無法解析就不產出（解析問題已在 bpmnWarnings）；產出失敗只回警告。 */
+async function writeBpmnView(projectDir: string, bpmnXml: string): Promise<{ bpmnViewFile?: string; bpmnViewWarning?: string }> {
+  let laidOut: string;
+  try {
+    laidOut = await layoutBpmn(bpmnXml);
+  } catch {
+    return {};
+  }
+  try {
+    const view = await buildBpmnViewerHtml(laidOut, "系統 BPMN");
+    if (!view.available) return { bpmnViewWarning: view.reason };
+    await mkdir(path.join(projectDir, PROJECT_DOCS_DIR), { recursive: true });
+    await writeFile(path.join(projectDir, PROJECT_DOCS_DIR, BPMN_VIEW_FILE), view.html, "utf-8");
+    return { bpmnViewFile: `${PROJECT_DOCS_DIR}/${BPMN_VIEW_FILE}` };
+  } catch (e) {
+    return { bpmnViewWarning: `HTML 檢視檔產生失敗：${errorMessage(e)}` };
+  }
+}
 
 /** 跨模組請求文件的結構檢查；專案有模組地圖才核對對象模組。 */
 async function crossRequestDocProblems(projectDir: string, content: string): Promise<string[]> {
@@ -114,8 +138,9 @@ export async function handleProjectDocWrite(a: WorkItemArgs): Promise<ToolReply>
     const legacyProblems = filename === LEGACY_EXCEPTIONS_FILE ? legacyExceptionProblems(content) : [];
     const requestProblems = filename === CROSS_REQUESTS_FILE ? await crossRequestDocProblems(projectDir, content) : [];
     const bpmnProblems = filename === BPMN_FILE ? await checkBpmn(content) : [];
+    const bpmnView = filename === BPMN_FILE ? await writeBpmnView(projectDir, content) : {};
     const notices = filename === MODULE_MAP_FILE ? interfaceChangeNotices(before, content) : [];
-    return okReply({ workItemId: id, doc: filename, sha256: result.sha256, bytes: result.bytes, changed: result.changed, ...(mapProblems.length > 0 ? { moduleMapWarnings: mapProblems } : {}), ...(notices.length > 0 ? { interfaceChangeNotices: notices } : {}), ...(capacityProblems.length > 0 ? { capacityWarnings: capacityProblems } : {}), ...(legacyProblems.length > 0 ? { legacyExceptionWarnings: legacyProblems } : {}), ...(requestProblems.length > 0 ? { crossModuleRequestWarnings: requestProblems } : {}), ...(bpmnProblems.length > 0 ? { bpmnWarnings: bpmnProblems } : {}), ...(indexWarning ? { indexWarning } : {}) });
+    return okReply({ workItemId: id, doc: filename, sha256: result.sha256, bytes: result.bytes, changed: result.changed, ...(mapProblems.length > 0 ? { moduleMapWarnings: mapProblems } : {}), ...(notices.length > 0 ? { interfaceChangeNotices: notices } : {}), ...(capacityProblems.length > 0 ? { capacityWarnings: capacityProblems } : {}), ...(legacyProblems.length > 0 ? { legacyExceptionWarnings: legacyProblems } : {}), ...(requestProblems.length > 0 ? { crossModuleRequestWarnings: requestProblems } : {}), ...(bpmnProblems.length > 0 ? { bpmnWarnings: bpmnProblems } : {}), ...bpmnView, ...(indexWarning ? { indexWarning } : {}) });
   }
   return okReply({ workItemId: id, doc: filename, sha256: result.sha256, bytes: result.bytes, changed: result.changed });
 }

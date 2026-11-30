@@ -23,5 +23,8 @@
   "devDependencies": {
     "@types/node": "^20.14.0",
     "typescript": "^5.5.0"
+  },
+  "optionalDependencies": {
+    "bpmn-js": "^18.33.1"
   }
 }
