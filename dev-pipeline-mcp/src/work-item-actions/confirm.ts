@@ -12,6 +12,7 @@ import { FINAL_ACCEPTANCE_GATE, writeFinalSummary } from "./final-summary-io.js"
 import { authorizeDecision, requireAgentRejectReason, requireHumanQuote, requireReviewReasons, withReviewNote } from "./gate-guard.js";
 import { MOCKUP_CONFIRM_GATE, moveLosingCandidates, validateSelected, type MovedCandidate } from "./mockup-select.js";
 import { requireHumanForIrreversible } from "./irreversible-guard.js";
+import { postmortemFollowUpProblem } from "../postmortem.js";
 import { moduleCompletionHints, releaseProblems, requireDependenciesReady } from "./module-map-checks.js";
 import { recordRelease, resolveReleaseDue, todayIso } from "./release-record.js";
 import { recordEscalation, withoutEscalation } from "./review-escalation.js";
@@ -80,6 +81,10 @@ export async function handleConfirm(a: WorkItemArgs): Promise<ToolReply> {
   }
   await requireHumanForIrreversible(ctx.dir, ctx.status, gateId, by, decision);
   await requireDependenciesReady(ctx.status, gateId, by, decision);
+  if (gateId === FINAL_ACCEPTANCE_GATE && decision === "confirmed") {
+    const followUp = postmortemFollowUpProblem(ctx.status);
+    if (followUp) throw new WorkItemActionError(`關卡「${gateId}」：${followUp}。`);
+  }
   const released = await releaseProblems(ctx.status, gateId, by, decision);
   const releaseDue = released.length > 0 ? resolveReleaseDue(a.releaseDue, todayIso(new Date())) : undefined;
   requireHumanQuote(def, gateId, by, a.reason, decision);
