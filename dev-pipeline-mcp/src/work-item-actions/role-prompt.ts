@@ -9,8 +9,8 @@ import { multiModulePromptSection } from "./multi-module-prompt.js";
 import { loadNfrConfig } from "./nfr-load.js";
 import { nfrPromptSection } from "./nfr-prompt.js";
 import { failureModePromptSection } from "./failure-mode-prompt.js";
-import { businessEventPromptSection, logEventPromptSection, logVerifyPromptSection } from "./log-event-prompt.js";
-import { observabilityApplies } from "./observability-scope.js";
+import { authResourcePromptSection, businessEventPromptSection, logEventPromptSection, logVerifyPromptSection, permissionPromptSection } from "./log-event-prompt.js";
+import { authorizationApplies, observabilityApplies } from "./observability-scope.js";
 import { readPendingQuestions } from "./sa-notes-questions.js";
 import type { WorkItemArgs } from "./schema.js";
 
@@ -19,6 +19,12 @@ const OBSERVABILITY_PROMPTS: Readonly<Record<string, () => string>> = {
   [SA_ROLE_ID]: businessEventPromptSection,
   "sd-analyst": logEventPromptSection,
   verifier: logVerifyPromptSection,
+};
+
+/** 授權檢查適用時（高風險或專案開了 authorization）各角色附加的說明段落。 */
+const AUTHORIZATION_PROMPTS: Readonly<Record<string, () => string>> = {
+  [SA_ROLE_ID]: authResourcePromptSection,
+  "sd-analyst": permissionPromptSection,
 };
 
 export async function handleRolePrompt(a: WorkItemArgs): Promise<ToolReply> {
@@ -60,6 +66,12 @@ export async function handleRolePrompt(a: WorkItemArgs): Promise<ToolReply> {
   const observabilityPrompt = OBSERVABILITY_PROMPTS[roleId];
   if (observabilityPrompt && (await observabilityApplies(ctx.status.high_risk === true, ctx.status.project_dir).catch(() => false))) {
     prompt = `${prompt}\n${observabilityPrompt()}\n`;
+  }
+  const authorizationPrompt = AUTHORIZATION_PROMPTS[roleId];
+  if (authorizationPrompt && (await authorizationApplies(ctx.status.high_risk === true, ctx.status.project_dir).catch(() => false))) {
+    prompt = `${prompt}
+${authorizationPrompt()}
+`;
   }
   if (ctx.status.modules && ctx.status.modules.length > 0) {
     const mmSection = multiModulePromptSection(roleId);

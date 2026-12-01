@@ -7,6 +7,7 @@ import { layoutBpmn } from "../bpmn-layout.js";
 import { buildBpmnViewerHtml } from "../bpmn-view.js";
 import { CROSS_REQUESTS_FILE, crossRequestProblems, parseCrossRequests } from "../cross-module-requests.js";
 import { LEGACY_EXCEPTIONS_FILE, legacyExceptionProblems } from "../legacy-exceptions.js";
+import { PERMISSION_FILE, parsePermissionCodes, permissionDocProblems } from "../workflow/permission-check.js";
 import { MODULE_MAP_FILE, contractExampleProblems, glossaryProblems, interfaceChangeNotices, interfaceConditionProblems, parseContractExamples, moduleMapProblems, parseGlossary, parseModuleMap, parseScenarios, scenarioProblems } from "../module-map.js";
 import { getSection, parseSections, replaceSection, sectionSha256, singleSectionKey } from "../doc-sections.js";
 import { refreshIndexDoc } from "./index-doc.js";
@@ -135,12 +136,13 @@ export async function handleProjectDocWrite(a: WorkItemArgs): Promise<ToolReply>
     const indexWarning = await refreshIndexDoc({ dir, status: updated });
     const mapProblems = filename === MODULE_MAP_FILE ? [...moduleMapProblems(parseModuleMap(content), parseGlossary(content)), ...glossaryProblems(parseGlossary(content)), ...scenarioProblems(parseModuleMap(content), parseScenarios(content)), ...contractExampleProblems(parseModuleMap(content), parseContractExamples(content)), ...interfaceConditionProblems(content)] : [];
     const capacityProblems = filename === CAPACITY_FILE ? capacityDocProblems(parseCapacityAssumptions(content)) : [];
+    const permissionProblems = filename === PERMISSION_FILE ? permissionDocProblems(parsePermissionCodes(content)) : [];
     const legacyProblems = filename === LEGACY_EXCEPTIONS_FILE ? legacyExceptionProblems(content) : [];
     const requestProblems = filename === CROSS_REQUESTS_FILE ? await crossRequestDocProblems(projectDir, content) : [];
     const bpmnProblems = filename === BPMN_FILE ? await checkBpmn(content) : [];
     const bpmnView = filename === BPMN_FILE ? await writeBpmnView(projectDir, content) : {};
     const notices = filename === MODULE_MAP_FILE ? interfaceChangeNotices(before, content) : [];
-    return okReply({ workItemId: id, doc: filename, sha256: result.sha256, bytes: result.bytes, changed: result.changed, ...(mapProblems.length > 0 ? { moduleMapWarnings: mapProblems } : {}), ...(notices.length > 0 ? { interfaceChangeNotices: notices } : {}), ...(capacityProblems.length > 0 ? { capacityWarnings: capacityProblems } : {}), ...(legacyProblems.length > 0 ? { legacyExceptionWarnings: legacyProblems } : {}), ...(requestProblems.length > 0 ? { crossModuleRequestWarnings: requestProblems } : {}), ...(bpmnProblems.length > 0 ? { bpmnWarnings: bpmnProblems } : {}), ...bpmnView, ...(indexWarning ? { indexWarning } : {}) });
+    return okReply({ workItemId: id, doc: filename, sha256: result.sha256, bytes: result.bytes, changed: result.changed, ...(mapProblems.length > 0 ? { moduleMapWarnings: mapProblems } : {}), ...(notices.length > 0 ? { interfaceChangeNotices: notices } : {}), ...(capacityProblems.length > 0 ? { capacityWarnings: capacityProblems } : {}), ...(permissionProblems.length > 0 ? { permissionCodeWarnings: permissionProblems } : {}), ...(legacyProblems.length > 0 ? { legacyExceptionWarnings: legacyProblems } : {}), ...(requestProblems.length > 0 ? { crossModuleRequestWarnings: requestProblems } : {}), ...(bpmnProblems.length > 0 ? { bpmnWarnings: bpmnProblems } : {}), ...bpmnView, ...(indexWarning ? { indexWarning } : {}) });
   }
   return okReply({ workItemId: id, doc: filename, sha256: result.sha256, bytes: result.bytes, changed: result.changed });
 }

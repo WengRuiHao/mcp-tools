@@ -23,6 +23,8 @@ export interface SdApi {
   line: number;
   url: string | null;
   method: string | null;
+  /** 「權限碼」標籤原文（授權檢查用）；沒有這一行為 null。 */
+  permission: string | null;
   layers: Partial<Record<LayerName, LayerDecl | "invalid">>;
   /** 「使用的共用方法」欄原文；沒有這一行為 null。 */
   commonMethods: string | null;
@@ -65,7 +67,7 @@ export function parseSdApis(text: string): SdApi[] | null {
   const apiHeads = heads.filter((h) => h.level === 3 && h.line > heads[at].line && h.line < sectionEnd);
   return apiHeads.map((h, i) => {
     const end = apiHeads[i + 1]?.line ?? sectionEnd;
-    const api: SdApi = { title: h.title, line: h.line, url: null, method: null, layers: {}, commonMethods: null, subsections: { input: null, logic: null, output: null } };
+    const api: SdApi = { title: h.title, line: h.line, url: null, method: null, permission: null, layers: {}, commonMethods: null, subsections: { input: null, logic: null, output: null } };
     for (const raw of lines.slice(h.line, end - 1)) {
       if (/^#{1,6}\s/.test(raw)) break;
       const m = LABEL_RE.exec(raw);
@@ -73,6 +75,7 @@ export function parseSdApis(text: string): SdApi[] | null {
       const [label, value] = [m[1].trim().toUpperCase(), m[2].trim()];
       if (label === "URL") api.url = clean(value);
       else if (label === "METHOD") api.method = clean(value);
+      else if (label === "權限碼") api.permission = clean(value);
       else if (label === "使用的共用方法") api.commonMethods = clean(value);
       else {
         const layer = LAYER_NAMES.find((n) => n.toUpperCase() === label);

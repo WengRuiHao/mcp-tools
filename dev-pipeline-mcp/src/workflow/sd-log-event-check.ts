@@ -88,14 +88,22 @@ export function checkSdLogEvents(sdText: string): string[] {
   return [...out, ...checkTraces(sdText, seen)];
 }
 
-/** 高風險 SA：「必須查得到的業務事件」章節要有內容，或寫「不適用：理由」。 */
-export function checkSaBusinessEvents(saText: string): string[] {
-  const body = extractSection(saText, SA_EVENT_SECTION);
-  if (body === null) return [`缺少「## ${SA_EVENT_SECTION}」章節（高風險需求的 SA 要寫：出事後哪些業務事件必須查得到，每項一行；沒有就寫「${NOT_APPLICABLE}：理由」）`];
+/**
+ * SA 敘述型章節檢查（業務事件、授權資源與動作共用）：章節要存在、有內容，或寫「不適用：理由」。
+ * what 說明這一節要寫什麼（缺章節時顯示），example 是內容範例（沒有內容時顯示）。
+ */
+export function checkSaNarrativeSection(saText: string, section: string, what: string, example: string): string[] {
+  const body = extractSection(saText, section);
+  if (body === null) return [`缺少「## ${section}」章節（SA 要寫：${what}，每項一行；沒有就寫「${NOT_APPLICABLE}：理由」）`];
   const text = body.replace(/^[\s\-*•]+/gm, "").trim();
   if (text.startsWith(NOT_APPLICABLE)) {
-    return text.replace(/^不適用[：:，,\s]*/, "").replace(/\s/g, "").length < MIN_TEXT_CHARS ? [`「${SA_EVENT_SECTION}」寫了不適用：要寫理由（「${NOT_APPLICABLE}：理由」）`] : [];
+    return text.replace(/^不適用[：:，,\s]*/, "").replace(/\s/g, "").length < MIN_TEXT_CHARS ? [`「${section}」寫了不適用：要寫理由（「${NOT_APPLICABLE}：理由」）`] : [];
   }
-  if (noSpace(text).length < MIN_TEXT_CHARS) return [`「${SA_EVENT_SECTION}」沒有內容：列出事後必須查得到的業務事件（例如「訂單被取消」「付款失敗」），或寫「${NOT_APPLICABLE}：理由」`];
+  if (noSpace(text).length < MIN_TEXT_CHARS) return [`「${section}」沒有內容：${what}（例如${example}），或寫「${NOT_APPLICABLE}：理由」`];
   return [];
+}
+
+/** SA：「必須查得到的業務事件」章節要有內容，或寫「不適用：理由」。 */
+export function checkSaBusinessEvents(saText: string): string[] {
+  return checkSaNarrativeSection(saText, SA_EVENT_SECTION, "出事後哪些業務事件必須查得到", "「訂單被取消」「付款失敗」");
 }

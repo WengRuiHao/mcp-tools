@@ -20,6 +20,7 @@ import { hasTechCandidates } from "../workflow/tech-stack-check.js";
 import { readOptionalText } from "./sd-impl-warnings.js";
 import { nfrPendingWarnings } from "./nfr-warnings.js";
 import { interfaceConsistencyWarningsFor } from "./interface-consistency-warnings.js";
+import { hardcodedRoleWarningsFor } from "./hardcoded-role-warnings.js";
 import { architectureDecisionProblems } from "./architecture-decision-check.js";
 import { stackdumpWarning } from "./stackdump.js";
 import type { WorkItemArgs } from "./schema.js";
@@ -102,6 +103,7 @@ export async function handleDone(a: WorkItemArgs): Promise<ToolReply> {
   if (roleId === "sd-analyst" || roleId === "flow-analyst") warnings.push(...checkFlowCoversSa(ctx.dir));
   const sdFile = def.artifacts.find((a) => a.id === "sd")?.file;
   if (roleId === "sd-analyst" && sdFile) warnings.push(...(await interfaceConsistencyWarningsFor(ctx.dir, sdFile, ctx.status.project_dir, ctx.status.high_risk === true)));
+  if (roleId === "sd-analyst" && sdFile) warnings.push(...(await hardcodedRoleWarningsFor(ctx.dir, sdFile, ctx.status.high_risk === true, ctx.status.project_dir)));
   const techNote = techCandidates && updated.tech_source === "existing" ? { techConfirmNote: "tech-stack.md 含「候選方案」（需要使用者做技術決定），即使技術來源為沿用現有，tech-confirm 也必須由使用者本人確認。" } : {};
   const dump = await stackdumpWarning(ctx.dir, ctx.status.project_dir);
   if (dump) warnings.push(dump);

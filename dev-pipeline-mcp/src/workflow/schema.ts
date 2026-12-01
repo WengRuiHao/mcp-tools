@@ -132,6 +132,8 @@ export const ProjectFlowOverrideSchema = z
     multiModule: z.boolean().optional(),
     /** 可觀測性檢查是否推廣到所有功能（預設關，只有高風險需求要）：開了，一般需求的 SD 也要有日誌事件表、SA 也要有必須查得到的業務事件。 */
     observability: z.boolean().optional(),
+    /** 認證授權檢查是否推廣到所有功能（預設關，只有高風險需求要）：開了，一般需求的 SD 每支 API 也要標權限碼、SA 也要有授權資源與動作。 */
+    authorization: z.boolean().optional(),
     /** 高風險需求的非功能需求項目（沒設定就是預設 9 項）：可新增；移除預設項目要在 nfrRemoved 寫理由（顯示在交付摘要）。 */
     nfrItems: z.array(z.object({ name: z.string().trim().min(1).max(20), ask: z.string().trim().min(1).max(100).optional(), qualitative: z.boolean().optional() }).strict()).max(20).optional(),
     nfrRemoved: z.array(z.object({ name: z.string().trim().min(1).max(20), reason: z.string().trim().min(1).max(200) }).strict()).max(20).optional(),
