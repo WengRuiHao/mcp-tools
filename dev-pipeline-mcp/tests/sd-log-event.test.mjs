@@ -9,7 +9,9 @@ import { FAILURE_SCENARIOS } from "../dist/workflow/sd-failure-mode-check.js";
 import { checkSdLogEvents, checkSaBusinessEvents, parseLogEvents, LOG_FIELDS } from "../dist/workflow/sd-log-event-check.js";
 import { highRiskPromptSection, MAX_SECTION_CHARS } from "../dist/work-item-actions/high-risk-prompt.js";
 import { failureModePromptSection } from "../dist/work-item-actions/failure-mode-prompt.js";
-import { logEventPromptSection } from "../dist/work-item-actions/log-event-prompt.js";
+import { businessEventPromptSection, logEventPromptSection } from "../dist/work-item-actions/log-event-prompt.js";
+import { observabilityApplies } from "../dist/work-item-actions/observability-scope.js";
+import { setupEnv } from "./helpers/work-item-env.mjs";
 import { multiModulePromptSection } from "../dist/work-item-actions/multi-module-prompt.js";
 import { checkDeliverables } from "../dist/work-item-actions/deliverables.js";
 import { getBuiltinWorkflow } from "../dist/workflow/stage-order.js";
@@ -79,7 +81,10 @@ test("說明段落：涵蓋格式、與高風險＋失敗模式＋多模組合�
   for (const w of ["## 日誌事件", "事件名", "觸發點", "等級", "欄位", "追蹤編號", "業務主鍵"]) assert.ok(s.includes(w), w);
   const total = s.length + failureModePromptSection().length + highRiskPromptSection("sd-analyst").length + multiModulePromptSection("sd-analyst").length;
   assert.ok(total <= MAX_SECTION_CHARS, `合計 ${total} 字超過 ${MAX_SECTION_CHARS}`);
-  assert.ok(highRiskPromptSection("sa-analyst").includes("必須查得到的業務事件"));
+  assert.ok(businessEventPromptSection().includes("必須查得到的業務事件"));
+  assert.ok(!(highRiskPromptSection("sa-analyst") ?? "").includes("必須查得到的業務事件"), "SA 業務事件說明已拆出，由可觀測性條件附加");
+  // 後面 2S-c／d／e 還要往 SD 加說明：留至少 300 字空間
+  assert.ok(MAX_SECTION_CHARS - total >= 300, `SD 分析師動態說明只剩 ${MAX_SECTION_CHARS - total} 字空間，要先瘦身`);
 });
 
 const tmp = await mkdtemp(path.join(os.tmpdir(), "sdlog-"));
@@ -114,4 +119,57 @@ test("SA 交件：高風險缺業務事件章節被擋，一般需求不檢查",
   const run = async (highRisk) => (await checkDeliverables(dir, "sa-analyst", def, { highRisk, projectDir: null, baseline: "greenfield" })).filter((p) => p.includes("SA 業務事件檢查"));
   assert.match((await run(true)).join("\n"), /缺少「## 必須查得到的業務事件」/);
   assert.deepEqual(await run(false), []);
+});
+
+// ── 專案開關 flow.json observability：一般需求也套用（預設關）──
+const projWith = async (flow) => {
+  const p = await mkdtemp(path.join(tmp, "pf-"));
+  if (flow !== undefined) {
+    await mkdir(path.join(p, ".pipeline"), { recursive: true });
+    await writeFile(path.join(p, ".pipeline", "flow.json"), typeof flow === "string" ? flow : JSON.stringify(flow));
+  }
+  return p;
+};
+
+test("observabilityApplies：高風險一律適用；一般需求要專案開關；沒設定、沒目錄都是關；壞掉的 flow.json 丟錯", async () => {
+  assert.equal(await observabilityApplies(true, null), true);
+  assert.equal(await observabilityApplies(false, null), false);
+  assert.equal(await observabilityApplies(false, await projWith()), false);
+  assert.equal(await observabilityApplies(false, await projWith({ schemaVersion: 1 })), false);
+  assert.equal(await observabilityApplies(false, await projWith({ schemaVersion: 1, observability: false })), false);
+  assert.equal(await observabilityApplies(false, await projWith({ schemaVersion: 1, observability: true })), true);
+  await assert.rejects(observabilityApplies(false, await projWith("{壞掉")));
+});
+
+test("專案開了 observability：一般需求的 SD、SA 也被檢查；沒開不檢查；壞掉的 flow.json 回報問題", async () => {
+  const run = async (role, projectDir) => {
+    const dir = await mkdtemp(path.join(tmp, "o-"));
+    await writeFile(path.join(dir, "status.json"), JSON.stringify({ project_dir: projectDir }));
+    await mkdir(path.join(dir, "sa-images"), { recursive: true });
+    await fulfil(dir, role);
+    return (await checkDeliverables(dir, role, def, { highRisk: false, projectDir, baseline: "greenfield" })).join("\n");
+  };
+  const on = await projWith({ schemaVersion: 1, observability: true });
+  assert.match(await run("sd-analyst", on), /SD 日誌事件檢查未通過：.*缺少「## 日誌事件」/);
+  assert.match(await run("sa-analyst", on), /SA 業務事件檢查未通過：.*缺少「## 必須查得到的業務事件」/);
+  const off = await projWith({ schemaVersion: 1 });
+  assert.doesNotMatch(await run("sd-analyst", off), /日誌事件檢查/);
+  assert.doesNotMatch(await run("sa-analyst", off), /業務事件檢查/);
+  assert.match(await run("sd-analyst", await projWith("{壞掉")), /專案 flow.json 無法使用/);
+});
+
+test("角色說明：專案開了 observability，一般需求的 SA、SD 附可觀測性段落；沒開不附；高風險一律附", async () => {
+  const env = await setupEnv("wi-obs-");
+  const create = (extra = {}) => env.call({ action: "create", projectDir: env.projectDir, title: "訂單", requirement: "要處理訂單", baseline: "greenfield", scope: "both", hasDb: true, ...extra });
+  const prompt = async (id, roleId) => (await env.call({ action: "role_prompt", workItemId: id, roleId })).json.prompt;
+  const lo = (await create()).json.workItemId;
+  assert.ok(!(await prompt(lo, "sd-analyst")).includes("可觀測性"));
+  assert.ok(!(await prompt(lo, "sa-analyst")).includes("可觀測性"));
+  await mkdir(path.join(env.projectDir, ".pipeline"), { recursive: true });
+  await writeFile(path.join(env.projectDir, ".pipeline", "flow.json"), JSON.stringify({ schemaVersion: 1, observability: true }));
+  assert.match(await prompt(lo, "sd-analyst"), /## 可觀測性：日誌事件/);
+  assert.match(await prompt(lo, "sa-analyst"), /## 可觀測性：必須查得到的業務事件/);
+  assert.ok(!(await prompt(lo, "sd-analyst")).includes("失敗模式與資源上限"), "一般需求不附高風險段落");
+  const hi = (await create({ highRisk: true })).json.workItemId;
+  assert.match(await prompt(hi, "sd-analyst"), /## 可觀測性：日誌事件/);
 });
