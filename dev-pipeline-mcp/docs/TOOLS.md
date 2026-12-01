@@ -58,7 +58,7 @@
 | `highRisk` | `work_item` 的 `create`／`set_scope` 參數（預設 false，SA 確認後鎖定） | 非功能需求、DB 並發與容量設計、SD 失敗模式與資源上限、上線與回滾、追溯矩陣（需求編號）、工程師失敗模式落地與自檢、驗證師與測試師失敗模式核對、回滾演練證據、規格驗證師交叉核對、審查員 scopeSplit 擴大判準，另外**自動適用**下面的可觀測性與授權檢查 |
 | `observability` | 專案 `.pipeline/flow.json`，選填布林，預設關 | 一般需求也要：SD「日誌事件」表與「稽核事件」表、SA「必須查得到的業務事件」、驗證師「日誌事件抽查」，審查員多一問「出事只看日誌能否還原」 |
 | `authorization` | 專案 `.pipeline/flow.json`，選填布林，預設關 | 一般需求也要：SD 每支 API 的權限碼（對照專案層 `permission-codes.md`）、SA「授權資源與動作」與「敏感資料」、SD「敏感資料處理」，審查員多一個授權問題 |
-| `multiModule` | 專案 `.pipeline/flow.json`，選填布林，預設關（`highRisk` 不會自動打開它） | 工作項目才能宣告 `modules`／`dependsOn`：模組地圖與資料擁有權、介面清單、依賴擋住、跨模組請求、下線、跨模組情境、遷移腳本編號登記 |
+| `multiModule` | 專案 `.pipeline/flow.json`，選填布林，預設關；**高風險工作項目不需要開，自動適用** | 工作項目才能宣告 `modules`／`dependsOn`：模組地圖與資料擁有權、介面清單、依賴擋住、跨模組請求、下線、跨模組情境、遷移腳本編號登記 |
 
 `observability`／`authorization` 關閉時，一般需求的輸出與檢查逐字不變；`flow.json` 壞掉時交件會回報「專案 flow.json 無法使用」，不會悄悄當成關。`flow.json` 另有 `nfrItems`／`nfrRemoved`：高風險 SA 的非功能需求項目預設 9 項，可新增，移除預設項目要寫理由並顯示在交付摘要，也可用 `qualitative:true` 標示定性項目（目標可寫文字、不強制數字）。
 

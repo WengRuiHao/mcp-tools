@@ -15,7 +15,7 @@ export async function handleAllocateMigration(a: WorkItemArgs): Promise<ToolRepl
   const ctx = await loadWorkItem(workItemId);
   const projectDir = ctx.status.project_dir;
   if (!projectDir) throw new WorkItemActionError(`工作項目「${ctx.id}」沒有記錄專案目錄，無法存取登記表`);
-  if (!(await isMultiModuleProject(projectDir))) throw new WorkItemActionError("專案沒有開啟 multiModule（flow.json 的 multiModule:true），不使用遷移腳本編號登記表");
+  if (!(await isMultiModuleProject(projectDir, ctx.status.high_risk === true))) throw new WorkItemActionError("專案沒有開啟 multiModule（flow.json 的 multiModule:true；高風險需求不需要開），不使用遷移腳本編號登記表");
   const name = module.trim();
   if (!ctx.status.modules?.includes(name)) throw new WorkItemActionError(`模組「${name}」不是這個工作項目宣告的模組（宣告：${ctx.status.modules?.join("、") || "無"}）；只能替自己動到的模組領編號，跨模組的結構變更請走跨模組請求`);
   const map = await readProjectDoc(projectDir, MODULE_MAP_FILE);

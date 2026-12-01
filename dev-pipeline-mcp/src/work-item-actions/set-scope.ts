@@ -14,7 +14,7 @@ export async function handleSetScope(a: WorkItemArgs): Promise<ToolReply> {
     // 只有要改 modules／dependsOn 時才讀專案 flow.json 的 multiModule，其他欄位的行為不受影響
     const wantsMulti = (a.modules?.length ?? 0) > 0 || (a.dependsOn?.length ?? 0) > 0;
     const projectDir = ctx.status.project_dir;
-    const multiModule = wantsMulti && !!projectDir ? await isMultiModuleProject(projectDir) : false;
+    const multiModule = wantsMulti && !!projectDir ? await isMultiModuleProject(projectDir, (a.highRisk ?? ctx.status.high_risk) === true) : false;
     const dependsOn = a.dependsOn !== undefined && projectDir ? await prepareDependsOn(projectDir, ctx.id, a.dependsOn, multiModule) : undefined;
     const s = await updateWorkItemScope(ctx.id, { scope: a.scope, hasDb: a.hasDb, highRisk: a.highRisk, ...(a.modules !== undefined || dependsOn !== undefined ? { multiModule } : {}), ...(a.modules !== undefined ? { modules: a.modules } : {}), ...(dependsOn !== undefined ? { dependsOn } : {}), styleSource: a.styleSource, techSource: a.techSource });
     return okReply({ workItemId: ctx.id, scope: s.scope, hasDb: s.has_db, ...(s.high_risk === true ? { highRisk: true } : {}), ...(await multiModuleFieldsFor(ctx.id, s)), styleSource: s.style_source ?? null, techSource: s.tech_source ?? null });

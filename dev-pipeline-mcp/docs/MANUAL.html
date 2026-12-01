@@ -368,7 +368,7 @@
       <div class="conn-card">
         <span class="id">高併發／高風險</span>
         <h3>要不要啟用更嚴格的把關</h3>
-        <p>做「很多人同時用、出事代價大」的功能時，建立工作項目可標示為<b>高風險</b>，AI 就必須多交出：非功能需求（尖峰人數、回應時間…）、資料庫並發設計、每支 API 的失敗處理（逾時、重複送出、並行衝突…）、日誌與稽核事件、權限碼、敏感資料處理方式、上線與回滾步驟，驗證與測試階段也會逐項核對。專案設定檔（<code class="mono">.pipeline/flow.json</code>）另有三個<b>預設關閉</b>的開關：<code class="mono">multiModule</code>（多模組並行：模組地圖、資料歸屬、模組間介面）、<code class="mono">observability</code>（一般需求也要日誌與稽核事件）、<code class="mono">authorization</code>（一般需求也要權限碼與敏感資料處理）。<b>沒標高風險、也沒開開關的專案，行為完全不變。</b>詳細清單見 <a href="TOOLS.md">TOOLS.md</a> 的「高併發設計層」。</p>
+        <p>做「很多人同時用、出事代價大」的功能時，建立工作項目可標示為<b>高風險</b>，AI 就必須多交出：非功能需求（尖峰人數、回應時間…）、資料庫並發設計、每支 API 的失敗處理（逾時、重複送出、並行衝突…）、日誌與稽核事件、權限碼、敏感資料處理方式、上線與回滾步驟，驗證與測試階段也會逐項核對。專案設定檔（<code class="mono">.pipeline/flow.json</code>）另有三個<b>預設關閉</b>的開關：<code class="mono">multiModule</code>（多模組並行：模組地圖、資料歸屬、模組間介面；標了高風險的工作項目不需要開，自動適用）、<code class="mono">observability</code>（一般需求也要日誌與稽核事件）、<code class="mono">authorization</code>（一般需求也要權限碼與敏感資料處理）。<b>沒標高風險、也沒開開關的專案，行為完全不變。</b>詳細清單見 <a href="TOOLS.md">TOOLS.md</a> 的「高併發設計層」。</p>
       </div>
     </div>
   </section>

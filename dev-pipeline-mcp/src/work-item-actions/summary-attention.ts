@@ -26,7 +26,7 @@ export async function attentionItems(i: AttentionInput, now: Date = new Date()):
     items.push(...((await releaseWarningsField(projectDir, now)).releaseWarnings ?? []).filter((w) => !w.startsWith(i.workItemId)));
     items.push(...((await legacyExceptionWarningsField(projectDir, now)).legacyExceptionWarnings ?? []));
     items.push(...((await capacityWarningsField(projectDir, i.highRisk, now)).capacityWarnings ?? []));
-    items.push(...(await moduleCompletionHints(projectDir, i.workItemId, i.modules ? [...i.modules] : undefined).catch(() => [])));
+    items.push(...(await moduleCompletionHints(projectDir, i.workItemId, i.modules ? [...i.modules] : undefined, i.highRisk === true).catch(() => [])));
   }
   if (i.dependsOn?.length) {
     for (const d of await unfinishedDependencies({ depends_on: [...i.dependsOn] })) items.push(`依賴的工作項目 ${d.workItemId}${d.title ? `（${d.title}）` : ""}還沒通過最終驗收`);

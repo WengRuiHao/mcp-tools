@@ -11,7 +11,7 @@ import { readProjectDoc } from "./project-docs-store.js";
 
 export const MAX_MODULES = 20;
 export const MAX_MODULE_NAME_LEN = 60;
-export const MULTI_MODULE_OFF_MESSAGE = "專案沒有開啟 multiModule（flow.json 的 multiModule:true），不能宣告 modules";
+export const MULTI_MODULE_OFF_MESSAGE = "專案沒有開啟 multiModule（flow.json 的 multiModule:true；高風險需求不需要開），不能宣告 modules";
 
 export interface OverlapWarning {
   workItemId: string;
@@ -32,8 +32,12 @@ export function normalizeModules(raw: readonly string[]): string[] {
   return out;
 }
 
-/** 專案 flow.json 是否開了 multiModule；沒有檔案、沒有欄位都是關。flow.json 壞掉時丟錯（不悄悄當成關）。 */
-export async function isMultiModuleProject(projectDir: string): Promise<boolean> {
+/**
+ * 多模組檢查是否適用：高風險工作項目一律適用（不需專案開關）；一般需求要專案 flow.json 開了 multiModule，沒有檔案、沒有欄位都是關。
+ * flow.json 壞掉時丟錯（不悄悄當成關）；高風險時不讀 flow.json。
+ */
+export async function isMultiModuleProject(projectDir: string, highRisk = false): Promise<boolean> {
+  if (highRisk) return true;
   return (await loadProjectFlowOverride(projectDir))?.multiModule === true;
 }
 
@@ -101,7 +105,7 @@ export async function findTableOverlaps(projectDir: string, selfId: string, self
 
 /** get 用：專案開了 multiModule 才檢查；沒有重疊不多欄位。 */
 export async function tableOverlapField(id: string, status: TicketStatus, dir: string): Promise<{ tableOverlapWarnings?: TableOverlapWarning[] }> {
-  if (!status.project_dir || !(await isMultiModuleProject(status.project_dir).catch(() => false))) return {};
+  if (!status.project_dir || !(await isMultiModuleProject(status.project_dir, status.high_risk === true).catch(() => false))) return {};
   const w = await findTableOverlaps(status.project_dir, id, dir);
   return w.length > 0 ? { tableOverlapWarnings: w } : {};
 }
@@ -201,7 +205,7 @@ export async function multiModuleFieldsFor(id: string, status: TicketStatus): Pr
   const hasDeps = !!status.depends_on?.length;
   if ((!hasModules && !hasDeps) || !status.project_dir) return {};
   const declared: MultiModuleFields = { ...(hasModules ? { modules: status.modules } : {}), ...(hasDeps ? { dependsOn: status.depends_on } : {}) };
-  if (!(await isMultiModuleProject(status.project_dir).catch(() => false))) return declared;
+  if (!(await isMultiModuleProject(status.project_dir, status.high_risk === true).catch(() => false))) return declared;
   const overlaps = hasModules ? await findModuleOverlaps(status.project_dir, id, status.modules ?? []) : [];
   const deps = hasDeps ? await unfinishedDependencies(status) : [];
   const unknown = hasModules ? await unknownModuleWarnings(status.project_dir, status.modules ?? []) : [];

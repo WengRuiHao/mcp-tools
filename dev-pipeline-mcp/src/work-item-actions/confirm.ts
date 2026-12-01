@@ -111,6 +111,6 @@ export async function handleConfirm(a: WorkItemArgs): Promise<ToolReply> {
   // 依賴的工作項目還沒完成：SA 確認與最終驗收通過時提醒（只警告，不擋）
   const release = released.length > 0 && ctx.status.project_dir && releaseDue ? await recordRelease(ctx.status.project_dir, { workItemId: ctx.id, problems: released, quote: a.reason ?? "", due: releaseDue }) : {};
   const deps = value === "confirmed" || value === "passed" ? (gateId === SA_CONFIRM_GATE || gateId === FINAL_ACCEPTANCE_GATE ? await dependencyWarningFields(updated) : {}) : {};
-  const completion = gateId === FINAL_ACCEPTANCE_GATE && value === "confirmed" ? await moduleCompletionHints(updated.project_dir, ctx.id, updated.modules).catch(() => []) : [];
+  const completion = gateId === FINAL_ACCEPTANCE_GATE && value === "confirmed" ? await moduleCompletionHints(updated.project_dir, ctx.id, updated.modules, updated.high_risk === true).catch(() => []) : [];
   return okReply({ workItemId: ctx.id, gateId, decision: value, by, rewoundRoles: rewound, ...(alsoRewind.length > 0 ? { alsoRewind } : {}), ...style, ...summary, ...deps, ...release, ...(completion.length > 0 ? { moduleCompletionHints: completion } : {}), ...(indexWarning ? { indexWarning } : {}), ...nextBlock(viewFor(updated, def, overrideApplied)) });
 }

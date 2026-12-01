@@ -15,7 +15,7 @@ export async function handleCreate(a: WorkItemArgs): Promise<ToolReply> {
     const guides = await loadProjectFlowOverride(f.projectDir).catch((e) => {
       throw new Error(`專案 flow.json 無法使用：${errorMessage(e)}`);
     });
-    const multiModule = guides?.multiModule === true;
+    const multiModule = a.highRisk === true || guides?.multiModule === true;
     const dependsOn = a.dependsOn !== undefined ? await prepareDependsOn(f.projectDir, null, a.dependsOn, multiModule) : undefined;
     created = await createWorkItem({
       ...f,
