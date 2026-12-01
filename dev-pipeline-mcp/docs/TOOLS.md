@@ -45,4 +45,57 @@
 
 ## work_item（非 Asana 的規格先行工作項目）
 
-單一工具，以 `action` 分派：`create`、`get`、`role_prompt`、`set_scope`、`write`、`attach`、`render`、`done`、`confirm`、`verdict`。Asana 票單一律拒絕並轉介既有 Asana 工具。`confirm` 的 `by:"agent"` 只有關卡解析為 auto 且審查申報通過才成功；`final-acceptance` 與 manual 關卡只接受 `by:"human"`。參數與行為以工具自己的 description 為準。
+單一工具，以 `action` 分派：`create`、`get`、`role_prompt`、`set_scope`、`write`、`attach`、`render`、`done`、`confirm`、`verdict`、`update_requirement`、`record_decision`、`template`、`deliver`、`project_doc_read`、`project_doc_write`、`decommission_check`、`allocate_migration`（後兩組是高併發設計層用的，見下方「高併發設計層」一節）。Asana 票單一律拒絕並轉介既有 Asana 工具。`confirm` 的 `by:"agent"` 只有關卡解析為 auto 且審查申報通過才成功；`final-acceptance` 與 manual 關卡只接受 `by:"human"`。參數與行為以工具自己的 description 為準。
+
+### 高併發設計層（`work_item` 的 highRisk 與三個專案開關）
+
+在原本「單一功能」的規格先行流程上，往上加「模組」與「系統」兩層，並把高併發、高風險的要求做成**有條件才啟用**的疊加層：所有檢查都由「文件欄位規格 ＋ 程式機械檢查 ＋ 少數必須使用者本人確認的點」組成。程式只能檢查「有寫、格式對、對得上、檔案存在」，數字合不合理、取捨選對沒仍靠審查員與使用者。完整設計與各批次取捨見 [高併發流程設計進展.html](高併發流程設計進展.html)。
+
+**開關（什麼情況啟用什麼）**
+
+| 開關 | 設在哪裡 | 啟用的檢查 |
+|---|---|---|
+| `highRisk` | `work_item` 的 `create`／`set_scope` 參數（預設 false，SA 確認後鎖定） | 非功能需求、DB 並發與容量設計、SD 失敗模式與資源上限、上線與回滾、追溯矩陣（需求編號）、工程師失敗模式落地與自檢、驗證師與測試師失敗模式核對、回滾演練證據、規格驗證師交叉核對、審查員 scopeSplit 擴大判準，另外**自動適用**下面的可觀測性與授權檢查 |
+| `observability` | 專案 `.pipeline/flow.json`，選填布林，預設關 | 一般需求也要：SD「日誌事件」表與「稽核事件」表、SA「必須查得到的業務事件」、驗證師「日誌事件抽查」，審查員多一問「出事只看日誌能否還原」 |
+| `authorization` | 專案 `.pipeline/flow.json`，選填布林，預設關 | 一般需求也要：SD 每支 API 的權限碼（對照專案層 `permission-codes.md`）、SA「授權資源與動作」與「敏感資料」、SD「敏感資料處理」，審查員多一個授權問題 |
+| `multiModule` | 專案 `.pipeline/flow.json`，選填布林，預設關（`highRisk` 不會自動打開它） | 工作項目才能宣告 `modules`／`dependsOn`：模組地圖與資料擁有權、介面清單、依賴擋住、跨模組請求、下線、跨模組情境、遷移腳本編號登記 |
+
+`observability`／`authorization` 關閉時，一般需求的輸出與檢查逐字不變；`flow.json` 壞掉時交件會回報「專案 flow.json 無法使用」，不會悄悄當成關。`flow.json` 另有 `nfrItems`／`nfrRemoved`：高風險 SA 的非功能需求項目預設 9 項，可新增，移除預設項目要寫理由並顯示在交付摘要，也可用 `qualitative:true` 標示定性項目（目標可寫文字、不強制數字）。
+
+**各角色的高風險交件檢查（程式檢查，不通過就擋住交件）**
+
+| 角色 | 產出檔 | 檢查的章節 |
+|---|---|---|
+| SA 分析師 | `01-sa.md` | 基本資料表「需求編號」列（R1、R2…）、「## 非功能需求」（目標含數字加單位、或「待客戶確認」「不適用：理由」；定性項目可用文字） |
+| 架構師（`arch-pre`／`arch-post`） | `architecture.md`、專案層 `architecture-decisions.md` | 架構來源（全新決策或沿用現有）、資料庫／MQ／快取一致性／分區鎖／語言衝突各節、取捨表；系統層補充五節（部署拓樸、容量規劃、災難復原、外部系統整合、舊系統遷移） |
+| DB 設計師 | `02-db.md` | 「## 並發與容量設計」表（預估資料量、並行衝突處理、冪等鍵，冪等鍵在 SQL 要有唯一約束） |
+| SD 分析師 | `03-sd.md` | 「## 上線與回滾」、每支 API 的「對應需求」、「## 失敗模式」（每支 API 逾時、重複請求、並行衝突、下游不可用、空值五列）、「## 資源上限」、「## 日誌事件」、「## 稽核事件」、每支 API 的權限碼、「## 敏感資料處理」；多模組專案另有跨模組呼叫、情境、契約範例檢查 |
+| 規格驗證師 | `spec-check.md` | 「## 高風險交叉核對」固定四列（非功能需求↔架構決策、↔DB 並發設計、↔SD 資源上限、架構決策↔SD 失敗模式） |
+| 後端工程師 | `impl-be.md` | 「## 失敗模式落地」（對應程式與位置，檔案必須存在）、「## 失敗處理自檢」七列 |
+| 前端工程師 | `impl-fe.md` | 「## 失敗處理自檢」四列 |
+| 驗證師 | `verify.md` | 「## 失敗模式核對」、「## 日誌事件抽查」（程式會打開位置的檔案確認含事件名）；有任何「不通過」整體結論不可是 PASS |
+| 測試工程師 | `test.md` | 每個測試的「對應需求」、每個失敗模式至少一個測試（或寫「不需測試」加理由）、「## 回滾演練」（日期、結果、耗時、證據圖） |
+
+角色說明書（`role_prompt`）會依同一組條件**動態附加**對應段落（不動靜態說明書，每角色動態段落合計不超過 1200 字，由測試鎖定）。`role_prompt roleId="reviewer"` 同樣依條件附加：高風險的 scopeSplit 擴大判準（一致性模型、MQ 語意、分區鍵、鎖策略、快取策略、換資料庫引擎等未經使用者決定的取捨也要申報）、可觀測性與授權各一問。
+
+**專案層文件（`project_doc_read`／`project_doc_write`）**
+
+放在 `<projectDir>/.dev-pipeline/project-docs/`，**要提交進版本控制**，檔名限固定白名單；整份寫入可帶 `expectedSha256` 做版本比對，`.md` 檔可用 `section`（「## 」後的標題）＋ `expectedSectionSha256` 段落式讀寫，兩個功能改不同段落不會互相衝突；覆寫前自動存歷史快照，可用 `restore_rule_file` 還原。
+
+| 檔名 | 內容 | 寫入時的檢查 |
+|---|---|---|
+| `architecture-decisions.md` | 架構決策書（全新系統的 `arch-pre` 要寫本項目「## 決策：工作項目編號」段落）與系統層補充五節 | 交件時由架構師檢查 |
+| `system-bpmn.bpmn` | 系統 BPMN | 結構檢查回 `bpmnWarnings`；同資料夾自動產出直式泳道的 `system-bpmn.html`（`bpmn-js` 為選用相依，沒裝回 `bpmnViewWarning`） |
+| `module-map.md` | 模組地圖（模組、負責人、資料表擁有權、依賴、對外介面與執行條件、契約範例、跨模組情境、名詞表） | 結構問題回 `moduleMapWarnings`；介面升版或移除回 `interfaceChangeNotices` |
+| `permission-codes.md` | 權限碼登記表，每行「- 權限碼｜說明」，格式「資源.動作」 | 格式、重複、缺說明回 `permissionCodeWarnings` |
+| `capacity-assumptions.md` | 容量假設，每行「- 假設｜到期日：YYYY-MM-DD」 | 缺日期警告；高風險 `get` 回逾期 `capacityWarnings` |
+| `release-register.md` | 臨時放行登記（本人放行 SD 確認時自動寫入，預設 30 天到期） | `get` 回逾期 `releaseWarnings` |
+| `legacy-exceptions.md` | 歷史例外，每行「- 內容｜到期日：YYYY-MM-DD」 | 同上，回 `legacyExceptionWarnings` |
+| `cross-module-requests.md` | 跨模組請求，每行「- 工作項目編號｜對象模組｜內容｜狀態」 | 回 `crossModuleRequestWarnings`；`get` 回 `crossModuleRequests` |
+| `authorization-decisions.md`、`change-log.md`、`migration-registry.json` | 授權決策（目前只是預留名稱）、專案層變更紀錄、遷移腳本編號登記 | 遷移編號請用 `allocate_migration`，不要手改 |
+
+**相關 action**：`allocate_migration`（`workItemId`、`module`、`note`）向 `migration-registry.json` 領資料庫異動腳本編號，按資料擁有者模組分流（例如 `會員-001`），只限 `multiModule` 專案與本工作項目宣告的模組，重複呼叫回同一個編號；`decommission_check`（`workItemId`、`module`）唯讀，列出下線某模組會牽動的依賴方、介面使用者、資料表、進行中功能與待處理跨模組請求，仍有牽動就 `canDecommission=false`；`create` 帶 `itemKind:"postmortem"` 與必填 `rootCauseLayer`（需求／設計／模組邊界／系統）建立事後檢討，回覆附對應的後續處理提示。
+
+**只警告不擋的回覆欄位**：`overlapWarnings`（進行中功能動到同一模組）、`tableOverlapWarnings`（同名資料表）、`dependencyWarnings`（依賴的工作項目未完成）、`moduleWarnings`（宣告的模組不在地圖）、`moduleCompletionHints`（最終驗收後可標為已完成的模組）、`releaseWarnings`、`legacyExceptionWarnings`、`capacityWarnings`，以及 `done` 的警告（介面執行條件與 SD 失敗模式不一致、SD 寫死角色名稱、日誌事件提到敏感欄位）。
+
+**已知限制**：流程只能強迫「有寫」與「有證據」，不能保證設計正確；日誌與稽核事件只能用「事件名字串出現在所指檔案」抽查，查不到是否在對的位置或真的會被執行；效能預算只是設計承諾，壓力與併發壓測不在本次範圍；不支援跨專案系統（模組地圖綁單一專案目錄）；授權模組須先於其他功能完成，但引擎沒有功能間先後依賴機制（`dependsOn` 只警告、SD 確認時未完成會擋 AI 代確認，本人確認視為臨時放行）。

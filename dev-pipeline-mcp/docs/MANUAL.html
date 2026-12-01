@@ -365,6 +365,11 @@
         <h3>這個專案自己的開發習慣與把關</h3>
         <p>把「開發前先讀哪些規範檔」寫在專案自己的資料夾（<code class="mono">.pipeline/</code>），AI 切換角色時會自動讀到；另外可以設定「某一類票必須先讀過舊系統檔案才能寫分析」之類的關卡。專案也可以放自己的規格撰寫範本，AI 寫規格時只會拿到專案版，不會再同時看到內建的通用版。規則檔被改壞時，系統會保留最近 10 個版本可以還原。也可以設定「只處理指派給我的票」，其他人的票就不會出現在待處理清單裡。<b>沒設定的專案完全不受影響。</b></p>
       </div>
+      <div class="conn-card">
+        <span class="id">高併發／高風險</span>
+        <h3>要不要啟用更嚴格的把關</h3>
+        <p>做「很多人同時用、出事代價大」的功能時，建立工作項目可標示為<b>高風險</b>，AI 就必須多交出：非功能需求（尖峰人數、回應時間…）、資料庫並發設計、每支 API 的失敗處理（逾時、重複送出、並行衝突…）、日誌與稽核事件、權限碼、敏感資料處理方式、上線與回滾步驟，驗證與測試階段也會逐項核對。專案設定檔（<code class="mono">.pipeline/flow.json</code>）另有三個<b>預設關閉</b>的開關：<code class="mono">multiModule</code>（多模組並行：模組地圖、資料歸屬、模組間介面）、<code class="mono">observability</code>（一般需求也要日誌與稽核事件）、<code class="mono">authorization</code>（一般需求也要權限碼與敏感資料處理）。<b>沒標高風險、也沒開開關的專案，行為完全不變。</b>詳細清單見 <a href="TOOLS.md">TOOLS.md</a> 的「高併發設計層」。</p>
+      </div>
     </div>
   </section>
 
@@ -468,7 +473,7 @@
           <div class="tool-row"><code>run_project_shell</code><span>執行編譯/測試指令（Windows PowerShell 5.1，可用 <code>timeoutMs</code> 設逾時，失敗或逾時仍保留已收集的輸出）；git 指令會核對版控根目錄</span></div>
           <div class="tool-row"><code>get_recent_commits</code><span>查最近的 git 修改紀錄</span></div>
           <div class="tool-row"><code>project_config</code>（<code>kind="git_roots"</code>，<code>action</code> 選 <code>resolve</code> 查詢／<code>register</code> 登記）<span>查詢/登記專案實際的 git 版控根目錄（前後端可分開）；沒登記就不能執行 git 指令</span></div>
-          <div class="tool-row"><code>work_item</code><span>不靠 Asana 的「規格先行」工作項目：建立、查下一步、寫入產出檔、附上截圖、交件、確認關卡與判定（用 action 分派；Asana 票單不可用）</span></div>
+          <div class="tool-row"><code>work_item</code><span>不靠 Asana 的「規格先行」工作項目：建立、查下一步、寫入產出檔、附上截圖、交件、確認關卡與判定（用 action 分派；Asana 票單不可用）；也可標示「高併發／高風險需求」（<code>highRisk</code>）、宣告模組與依賴、讀寫專案層文件（模組地圖、權限碼登記表等），詳見 <a href="TOOLS.md">TOOLS.md</a> 的「高併發設計層」</span></div>
         </div>
       </details>
 
@@ -525,6 +530,14 @@
   <section id="faq" class="reveal">
     <h2><span class="num">08</span> 常見問題</h2>
 
+    <div class="faq-item">
+      <h3>標成「高風險」之後，AI 會多做哪些事？會不會被擋很多次？</h3>
+      <p>會比較容易被擋，這是刻意的：高風險需求每個階段多一組「一定要寫、而且程式會檢查」的內容（例如每支 API 都要寫逾時、重複送出、下游失敗怎麼處理，驗證師要逐列對照程式碼，測試要逐項有案例）。程式只檢查「有寫、格式對、對得上、檔案存在」，<b>不保證設計本身正確</b>，數字合不合理仍要你與審查員把關。涉及一致性模型、MQ 語意、分區鍵、鎖策略等一旦錯了就全部重工的取捨，AI 審查員不能自己通過，一定會交給你決定。</p>
+    </div>
+    <div class="faq-item">
+      <h3>一般的小需求要不要也開日誌、稽核、權限碼的檢查？</h3>
+      <p>預設不用，專案沒設定就完全不受影響。如果希望整個專案所有功能都照這個標準做，在專案的 <code>.pipeline/flow.json</code> 加 <code>"observability": true</code>（日誌與稽核）或 <code>"authorization": true</code>（權限碼與敏感資料）即可；兩個開關互相獨立，也可以只開一個。開了之後既有進行中的票單下次交件時就會被檢查，建議在一個新階段開始時才開。</p>
+    </div>
     <div class="faq-item">
       <h3>AI 說「PASS」了，是不是就代表這張票結案了？</h3>
       <p>不是。AI 判 PASS 只代表它自己檢查沒問題，還要等你自己實測、看過程式碼，呼叫「確認」之後才算真正結案。你回報有問題，會被送回自動修正流程，不是結案就沒事了。</p>
