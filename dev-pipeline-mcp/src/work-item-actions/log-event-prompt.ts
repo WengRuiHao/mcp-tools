@@ -10,6 +10,13 @@ export function logEventPromptSection(): string {
   ].join("\n");
 }
 
+export function logVerifyPromptSection(): string {
+  return [
+    "## 可觀測性：日誌事件抽查",
+    "verify.md 要有「## 日誌事件抽查」表「| 事件名 | 結果 | 位置 |」：SD「日誌事件」每列各一列；結果填通過或不通過，位置寫實際記錄該事件的檔案加行號（程式會打開檔案確認含事件名）。有不通過，結論不可是 PASS。",
+  ].join("\n");
+}
+
 export function businessEventPromptSection(): string {
   return [
     "## 可觀測性：必須查得到的業務事件",

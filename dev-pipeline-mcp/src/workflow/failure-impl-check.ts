@@ -16,14 +16,14 @@ const RESULT_DONE = "已做";
 const RESULT_NA = "不適用";
 const LANDING_HEADER: readonly string[] = ["API", "失敗情境", "對應程式與位置"];
 const FILE_RE = /[\w@.\-/\\]+\.[A-Za-z][A-Za-z0-9]{0,5}/;
-const LOCATOR_RE = /:\d+|\w+\s*\(/;
+export const LOCATOR_RE = /:\d+|\w+\s*\(/;
 
 const clean = (c: string | undefined): string => (c ?? "").replace(/[`*]/g, "").trim();
 const noSpace = (s: string): string => s.replace(/\s+/g, "");
 export const scenarioKey = (s: string): string => FAILURE_SCENARIOS.find((x) => x.match.test(s))?.name ?? noSpace(s);
 
 /** 位置文字中的檔案路徑（去掉 ./ 與行號）；沒有回 null。 */
-function fileOf(location: string): string | null {
+export function fileOf(location: string): string | null {
   const m = FILE_RE.exec(location);
   return m ? m[0].replace(/^\.\//, "").replace(/\\/g, "/") : null;
 }

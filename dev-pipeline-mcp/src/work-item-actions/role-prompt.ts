@@ -9,10 +9,17 @@ import { multiModulePromptSection } from "./multi-module-prompt.js";
 import { loadNfrConfig } from "./nfr-load.js";
 import { nfrPromptSection } from "./nfr-prompt.js";
 import { failureModePromptSection } from "./failure-mode-prompt.js";
-import { businessEventPromptSection, logEventPromptSection } from "./log-event-prompt.js";
+import { businessEventPromptSection, logEventPromptSection, logVerifyPromptSection } from "./log-event-prompt.js";
 import { observabilityApplies } from "./observability-scope.js";
 import { readPendingQuestions } from "./sa-notes-questions.js";
 import type { WorkItemArgs } from "./schema.js";
+
+/** 可觀測性適用時（高風險或專案開了 observability）各角色附加的說明段落。 */
+const OBSERVABILITY_PROMPTS: Readonly<Record<string, () => string>> = {
+  [SA_ROLE_ID]: businessEventPromptSection,
+  "sd-analyst": logEventPromptSection,
+  verifier: logVerifyPromptSection,
+};
 
 export async function handleRolePrompt(a: WorkItemArgs): Promise<ToolReply> {
   const { workItemId, roleId } = need("role_prompt", a, ["workItemId", "roleId"]);
@@ -50,8 +57,9 @@ export async function handleRolePrompt(a: WorkItemArgs): Promise<ToolReply> {
     if (roleId === "sd-analyst") prompt = `${prompt}\n${failureModePromptSection()}\n`;
     if (roleId === SA_ROLE_ID) prompt = `${prompt}\n${nfrPromptSection((await loadNfrConfig(ctx.status.project_dir)).items)}\n`;
   }
-  if ((roleId === SA_ROLE_ID || roleId === "sd-analyst") && (await observabilityApplies(ctx.status.high_risk === true, ctx.status.project_dir).catch(() => false))) {
-    prompt = `${prompt}\n${roleId === SA_ROLE_ID ? businessEventPromptSection() : logEventPromptSection()}\n`;
+  const observabilityPrompt = OBSERVABILITY_PROMPTS[roleId];
+  if (observabilityPrompt && (await observabilityApplies(ctx.status.high_risk === true, ctx.status.project_dir).catch(() => false))) {
+    prompt = `${prompt}\n${observabilityPrompt()}\n`;
   }
   if (ctx.status.modules && ctx.status.modules.length > 0) {
     const mmSection = multiModulePromptSection(roleId);

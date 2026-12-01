@@ -18,6 +18,7 @@ import { checkArchitecture } from "../workflow/architecture-check.js";
 import { checkSdRollout } from "../workflow/sd-rollout-check.js";
 import { checkSdFailureModes } from "../workflow/sd-failure-mode-check.js";
 import { checkSaBusinessEvents, checkSdLogEvents } from "../workflow/sd-log-event-check.js";
+import { checkLogEventVerification } from "../workflow/log-event-verify-check.js";
 import { observabilityApplies } from "./observability-scope.js";
 import { checkFailureTests, checkFailureVerification } from "../workflow/failure-verify-check.js";
 import { BE_SELF_CHECK_ITEMS, FE_SELF_CHECK_ITEMS, checkFailureLanding, checkFailureSelfCheck } from "../workflow/failure-impl-check.js";
@@ -205,6 +206,15 @@ async function failureVerifyProblems(dir: string, def: WorkflowDefinition, roleI
   return tester ? checkFailureTests(text, sd).map((v) => `失敗模式測試檢查未通過：${v}`) : checkFailureVerification(text, sd, file).map((v) => `失敗模式核對檢查未通過：${v}`);
 }
 
+/** 驗證師抽查日誌事件：verify.md「日誌事件抽查」對照 SD「日誌事件」表，並打開位置的檔案確認含事件名；缺檔由一般交件檢查回報。 */
+async function logEventVerifyProblems(dir: string, def: WorkflowDefinition, projectDir: string | null | undefined): Promise<string[]> {
+  const file = def.artifacts.find((a) => a.id === "verify")?.file;
+  const sdFile = def.artifacts.find((a) => a.id === "sd")?.file;
+  const [text, sd] = [file ? await readOptional(path.join(dir, file)) : undefined, sdFile ? await readOptional(path.join(dir, sdFile)) : undefined];
+  if (file === undefined || text === undefined || sd === undefined) return [];
+  return checkLogEventVerification(text, sd, file, projectDir).map((v) => `日誌事件抽查檢查未通過：${v}`);
+}
+
 /** 高風險 DB 設計：02-db.md「並發與容量設計」章節對照 02-db.sql 新建的表（沒有 SQL 或沒有新建資料表就不檢查）。 */
 async function concurrencyProblems(dir: string): Promise<string[]> {
   const sql = await readOptional(path.join(dir, DB_SQL_FILE));
@@ -277,7 +287,7 @@ export async function checkDeliverables(dir: string, roleId: string, def: Workfl
     if (art.render && !((await sizeOf(path.join(dir, art.render))) ?? 0)) problems.push(`缺少圖片 ${art.render}（必須存在且非空；用 attach 或 render 產生）`);
   }
   let observability = false;
-  if (roleId === "sa-analyst" || roleId === "sd-analyst") {
+  if (roleId === "sa-analyst" || roleId === "sd-analyst" || roleId === "verifier") {
     try {
       observability = await observabilityApplies(ctx.highRisk === true, ctx.projectDir);
     } catch (e) {
@@ -296,6 +306,7 @@ export async function checkDeliverables(dir: string, roleId: string, def: Workfl
   if (roleId === "backend-engineer") problems.push(...(await checkLayers(dir, def, ctx.projectDir)));
   if ((roleId === "backend-engineer" || roleId === "frontend-engineer") && ctx.highRisk === true) problems.push(...(await failureImplProblems(dir, def, roleId, ctx.projectDir)));
   if ((roleId === "verifier" || roleId === "tester") && ctx.highRisk === true) problems.push(...(await failureVerifyProblems(dir, def, roleId)));
+  if (roleId === "verifier" && observability) problems.push(...(await logEventVerifyProblems(dir, def, ctx.projectDir)));
   if (roleId === "arch-pre" || roleId === "arch-post") problems.push(...(await checkArch(dir, def, roleId)));
   problems.push(...checkPointers(dir, roleId, def, ctx.legacy === true));
   problems.push(...(await checkReuse(dir, roleId, def)));
