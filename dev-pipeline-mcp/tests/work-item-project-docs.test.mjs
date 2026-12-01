@@ -169,7 +169,8 @@ test("模組地圖：跨模組情境結構問題也走 moduleMapWarnings", async
 test("歷史例外：白名單含 legacy-exceptions.md；寫入缺到期日回 legacyExceptionWarnings；get 回逾期提醒，未逾期不多欄位", async () => {
   const { PROJECT_DOC_NAMES } = await import("../dist/project-docs-store.js");
   assert.ok(PROJECT_DOC_NAMES.includes("legacy-exceptions.md"));
-  const c = await create();
+  const c = (await env.call({ action: "create", projectDir: env.projectDir, title: "既有系統", requirement: "y", baseline: "brownfield", scope: "both", hasDb: true, techSource: "existing", styleSource: "existing" })).json;
+  assert.ok(c.workItemId, JSON.stringify(c));
   const bad = await env.call({ action: "project_doc_write", workItemId: c.workItemId, filename: "legacy-exceptions.md", content: "- 訂單與庫存直接寫 stock 表\n- 報表直接讀 orders｜到期日：2099-01-01\n" });
   assert.equal(bad.isError, false, JSON.stringify(bad.json));
   assert.match(bad.json.legacyExceptionWarnings.join("\n"), /訂單與庫存直接寫 stock 表.*到期日/);

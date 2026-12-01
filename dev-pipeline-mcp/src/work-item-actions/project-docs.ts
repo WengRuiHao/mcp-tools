@@ -6,7 +6,7 @@ import { checkBpmn } from "../bpmn-check.js";
 import { layoutBpmn } from "../bpmn-layout.js";
 import { buildBpmnViewerHtml } from "../bpmn-view.js";
 import { CROSS_REQUESTS_FILE, crossRequestProblems, parseCrossRequests } from "../cross-module-requests.js";
-import { LEGACY_EXCEPTIONS_FILE, legacyExceptionProblems } from "../legacy-exceptions.js";
+import { LEGACY_EXCEPTIONS_FILE, legacyExceptionAdditionProblem, legacyExceptionProblems } from "../legacy-exceptions.js";
 import { PERMISSION_FILE, parsePermissionCodes, permissionDocProblems } from "../workflow/permission-check.js";
 import { MODULE_MAP_FILE, contractExampleProblems, glossaryProblems, interfaceChangeNotices, interfaceConditionProblems, parseContractExamples, moduleMapProblems, parseGlossary, parseModuleMap, parseScenarios, scenarioProblems } from "../module-map.js";
 import { getSection, parseSections, replaceSection, sectionSha256, singleSectionKey } from "../doc-sections.js";
@@ -20,11 +20,11 @@ import type { WorkItemArgs } from "./schema.js";
 
 const MAX_RECORDED_CHANGES = 50;
 
-async function projectDirOf(workItemId: string): Promise<{ id: string; dir: string; projectDir: string }> {
+async function projectDirOf(workItemId: string): Promise<{ id: string; dir: string; projectDir: string; status: Awaited<ReturnType<typeof loadWorkItem>>["status"] }> {
   const ctx = await loadWorkItem(workItemId);
   const projectDir = ctx.status.project_dir;
   if (!projectDir) throw new WorkItemActionError(`工作項目「${ctx.id}」沒有記錄專案目錄，無法存取專案層文件`);
-  return { id: ctx.id, dir: ctx.dir, projectDir };
+  return { id: ctx.id, dir: ctx.dir, projectDir, status: ctx.status };
 }
 
 function assertName(filename: string): void {
@@ -110,12 +110,21 @@ export async function handleProjectDocRead(a: WorkItemArgs): Promise<ToolReply> 
   return okReply({ workItemId: id, doc: a.filename, exists: doc.exists, content: doc.content, sha256: doc.sha256 });
 }
 
+/** 歷史例外只能由既有系統的工作項目在 SA 確認前新增（新功能不得新增例外）；寫入前比對新舊內容。 */
+async function guardLegacyAdditions(projectDir: string, filename: string, a: WorkItemArgs, status: Awaited<ReturnType<typeof loadWorkItem>>["status"]): Promise<void> {
+  const before = (await readProjectDoc(projectDir, filename)).content;
+  const after = a.section !== undefined ? replaceSection(before, a.section, a.content ?? "") : (a.content ?? "");
+  const problem = legacyExceptionAdditionProblem(before, after, status);
+  if (problem) throw new WorkItemActionError(problem);
+}
+
 /** project_doc_write：整份寫入；帶 expectedSha256 時與目前版本不符會拒絕（回 conflict:true）。 */
 export async function handleProjectDocWrite(a: WorkItemArgs): Promise<ToolReply> {
   const { workItemId, filename } = need("project_doc_write", a, ["workItemId", "filename"]);
   if (typeof a.content !== "string") throw new WorkItemActionError("action=project_doc_write 缺少必填參數：content");
   assertName(filename);
-  const { id, dir, projectDir } = await projectDirOf(workItemId);
+  const { id, dir, projectDir, status } = await projectDirOf(workItemId);
+  if (filename === LEGACY_EXCEPTIONS_FILE) await guardLegacyAdditions(projectDir, filename, a, status);
   let result;
   let content = a.content;
   let before = filename === MODULE_MAP_FILE ? (await readProjectDoc(projectDir, filename)).content : "";
