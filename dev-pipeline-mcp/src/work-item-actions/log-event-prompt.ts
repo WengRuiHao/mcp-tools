@@ -28,10 +28,10 @@ export function businessEventPromptSection(): string {
 
 /** 認證授權（批次 2S-d）：SD 每支 API 的權限碼。 */
 export function permissionPromptSection(): string {
-  return ["## 授權：權限碼", "每支 API 加「**權限碼:** order.cancel」（須先登記在專案層 permission-codes.md），公開 API 寫「**權限碼:** 公開：理由」；不要在 SD 寫死角色名稱。"].join("\n");
+  return ["## 授權：權限碼", "每支 API 加「**權限碼:** order.cancel」（須先登記在專案層 permission-codes.md），公開 API 寫「**權限碼:** 公開：理由」；不要在 SD 寫死角色名稱。SA 標的敏感欄位要有「## 敏感資料處理」表「| 欄位 | 儲存方式 | 讀取權限 |」（儲存方式限加密、遮罩、雜湊，讀取權限填權限碼）。"].join("\n");
 }
 
 /** 認證授權：SA 的授權資源與動作。 */
 export function authResourcePromptSection(): string {
-  return ["## 授權：資源與動作", "01-sa.md 要有「## 授權資源與動作」，每項一行（例如「訂單：查詢、取消」）；全部公開就寫「不適用：理由」。"].join("\n");
+  return ["## 授權：資源與動作", "01-sa.md 要有「## 授權資源與動作」，每項一行（例如「訂單：查詢、取消」）；全部公開就寫「不適用：理由」。另要有「## 敏感資料」表「| 欄位 | 等級 |」（等級：個資、金流、憑證、機密），沒有就寫「不適用：理由」。"].join("\n");
 }

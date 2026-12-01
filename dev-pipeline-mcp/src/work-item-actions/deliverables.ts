@@ -23,6 +23,7 @@ import { checkLogEventVerification } from "../workflow/log-event-verify-check.js
 import { authorizationApplies, observabilityApplies } from "./observability-scope.js";
 import { checkSaNarrativeSection } from "../workflow/sd-log-event-check.js";
 import { checkSdPermissions, parsePermissionCodes, PERMISSION_FILE } from "../workflow/permission-check.js";
+import { checkSaSensitive, checkSdSensitive, parseSensitiveFields } from "../workflow/sensitive-check.js";
 import { readProjectDoc } from "../project-docs-store.js";
 import { checkFailureTests, checkFailureVerification } from "../workflow/failure-verify-check.js";
 import { BE_SELF_CHECK_ITEMS, FE_SELF_CHECK_ITEMS, checkFailureLanding, checkFailureSelfCheck } from "../workflow/failure-impl-check.js";
@@ -102,6 +103,7 @@ async function checkSa(dir: string, legacy: boolean, highRisk: boolean, projectD
     problems.push(...checkSaStandard(saText).map((v) => `SA 標準檢查未通過：${v}`));
     if (highRisk) problems.push(...checkSaRequirementIds(saText).map((v) => `SA 需求編號檢查未通過：${v}`));
     if (observability) problems.push(...checkSaBusinessEvents(saText).map((v) => `SA 業務事件檢查未通過：${v}`));
+    if (authorization) problems.push(...checkSaSensitive(saText).map((v) => `SA 敏感資料檢查未通過：${v}`));
     if (authorization) problems.push(...checkSaNarrativeSection(saText, SA_AUTH_SECTION, "這個功能有哪些資源與動作需要授權", "「訂單：查詢、取消」").map((v) => `SA 授權資源檢查未通過：${v}`));
     if (highRisk) problems.push(...checkSaNonFunctional(saText, (await loadNfrConfig(projectDir)).items).map((v) => `SA 非功能需求檢查未通過：${v}`));
   } catch (e) {
@@ -157,7 +159,8 @@ async function checkSd(dir: string, def: WorkflowDefinition, projectDir: string 
     const logEvents = observability ? checkSdLogEvents(text).map((v) => `SD 日誌事件檢查未通過：${v}`) : [];
     const auditEvents = observability ? checkSdAuditEvents(text, { requireSection: highRisk }).map((v) => `SD 稽核事件檢查未通過：${v}`) : [];
     const permissions = authorization ? checkSdPermissions(text, await loadPermissionRegistry(projectDir)).map((v) => `SD 權限碼檢查未通過：${v}`) : [];
-    return [...checkSdStructure(text, dir, projectDir, { legacy }).map((v) => `SD 標準檢查未通過：${v}`), ...rollout, ...trace, ...failureModes, ...logEvents, ...auditEvents, ...permissions];
+    const sensitive = authorization ? await sensitiveProblems(dir, text) : [];
+    return [...checkSdStructure(text, dir, projectDir, { legacy }).map((v) => `SD 標準檢查未通過：${v}`), ...rollout, ...trace, ...failureModes, ...logEvents, ...auditEvents, ...permissions, ...sensitive];
   } catch {
     return []; // 檔案缺漏已由一般交件檢查回報
   }
@@ -214,6 +217,12 @@ async function failureVerifyProblems(dir: string, def: WorkflowDefinition, roleI
 }
 
 const SA_AUTH_SECTION = "授權資源與動作";
+
+/** SD 交件：SA 標的敏感欄位，SD「敏感資料處理」每個都要有處理列；SA 缺檔或沒標敏感資料就不檢查。 */
+async function sensitiveProblems(dir: string, sdText: string): Promise<string[]> {
+  const sa = await readOptional(path.join(dir, SA_FILE_NAME));
+  return sa === undefined ? [] : checkSdSensitive(sdText, parseSensitiveFields(sa)).map((v) => `SD 敏感資料檢查未通過：${v}`);
+}
 
 /** 專案層權限碼登記表：沒有專案目錄回 null（不比對登記）；檔案不存在 exists=false。 */
 async function loadPermissionRegistry(projectDir: string | null | undefined): Promise<{ exists: boolean; codes: Set<string> } | null> {

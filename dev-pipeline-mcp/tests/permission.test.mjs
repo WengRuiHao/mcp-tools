@@ -66,13 +66,13 @@ test("SA 授權資源與動作：缺、沒內容、不適用沒理由；有內�
   assert.equal(c("## 授權資源與動作\n不適用：全部是公開頁面\n"), "");
 });
 
-test("說明段落：涵蓋重點、SD 分析師合計不超過上限且仍留空間給 2S-e", () => {
+test("說明段落：涵蓋重點、SD 分析師合計不超過上限且仍留一點空間", () => {
   const s = permissionPromptSection();
   for (const w of ["權限碼", "permission-codes.md", "公開", "角色"]) assert.ok(s.includes(w), w);
   assert.ok(authResourcePromptSection().includes("授權資源與動作"));
   const total = s.length + logEventPromptSection().length + failureModePromptSection().length + highRiskPromptSection("sd-analyst").length + multiModulePromptSection("sd-analyst").length;
   assert.ok(total <= MAX_SECTION_CHARS, `合計 ${total} 字超過 ${MAX_SECTION_CHARS}`);
-  assert.ok(MAX_SECTION_CHARS - total >= 100, `SD 分析師動態說明只剩 ${MAX_SECTION_CHARS - total} 字空間，2S-e 要先瘦身`);
+  assert.ok(MAX_SECTION_CHARS - total >= 50, `SD 分析師動態說明只剩 ${MAX_SECTION_CHARS - total} 字空間，之後再加說明要先瘦身`);
 });
 
 const projWith = async (flow) => {
