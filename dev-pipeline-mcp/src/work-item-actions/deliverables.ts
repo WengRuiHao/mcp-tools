@@ -18,6 +18,7 @@ import { checkArchitecture } from "../workflow/architecture-check.js";
 import { checkSdRollout } from "../workflow/sd-rollout-check.js";
 import { checkSdFailureModes } from "../workflow/sd-failure-mode-check.js";
 import { checkSaBusinessEvents, checkSdLogEvents } from "../workflow/sd-log-event-check.js";
+import { checkSdAuditEvents } from "../workflow/sd-audit-event-check.js";
 import { checkLogEventVerification } from "../workflow/log-event-verify-check.js";
 import { observabilityApplies } from "./observability-scope.js";
 import { checkFailureTests, checkFailureVerification } from "../workflow/failure-verify-check.js";
@@ -150,7 +151,8 @@ async function checkSd(dir: string, def: WorkflowDefinition, projectDir: string 
     const trace = saText === undefined ? [] : checkSdTraceability(text, parseSaRequirementIds(saText).ids).map((v) => `SD 追溯檢查未通過：${v}`);
     const failureModes = highRisk ? checkSdFailureModes(text).map((v) => `SD 失敗模式檢查未通過：${v}`) : [];
     const logEvents = observability ? checkSdLogEvents(text).map((v) => `SD 日誌事件檢查未通過：${v}`) : [];
-    return [...checkSdStructure(text, dir, projectDir, { legacy }).map((v) => `SD 標準檢查未通過：${v}`), ...rollout, ...trace, ...failureModes, ...logEvents];
+    const auditEvents = observability ? checkSdAuditEvents(text, { requireSection: highRisk }).map((v) => `SD 稽核事件檢查未通過：${v}`) : [];
+    return [...checkSdStructure(text, dir, projectDir, { legacy }).map((v) => `SD 標準檢查未通過：${v}`), ...rollout, ...trace, ...failureModes, ...logEvents, ...auditEvents];
   } catch {
     return []; // 檔案缺漏已由一般交件檢查回報
   }

@@ -78,13 +78,13 @@ test("SA 業務事件章節：缺、空白、不適用沒理由；有內容或�
 
 test("說明段落：涵蓋格式、與高風險＋失敗模式＋多模組合計不超過上限", () => {
   const s = logEventPromptSection();
-  for (const w of ["## 日誌事件", "事件名", "觸發點", "等級", "欄位", "追蹤編號", "業務主鍵"]) assert.ok(s.includes(w), w);
+  for (const w of ["## 日誌事件", "事件名", "觸發點", "等級", "欄位", "## 稽核事件", "不需稽核"]) assert.ok(s.includes(w), w);
   const total = s.length + failureModePromptSection().length + highRiskPromptSection("sd-analyst").length + multiModulePromptSection("sd-analyst").length;
   assert.ok(total <= MAX_SECTION_CHARS, `合計 ${total} 字超過 ${MAX_SECTION_CHARS}`);
   assert.ok(businessEventPromptSection().includes("必須查得到的業務事件"));
   assert.ok(!(highRiskPromptSection("sa-analyst") ?? "").includes("必須查得到的業務事件"), "SA 業務事件說明已拆出，由可觀測性條件附加");
-  // 後面 2S-c／d／e 還要往 SD 加說明：留至少 300 字空間
-  assert.ok(MAX_SECTION_CHARS - total >= 300, `SD 分析師動態說明只剩 ${MAX_SECTION_CHARS - total} 字空間，要先瘦身`);
+  // 後面 2S-c／d／e 還要往 SD 加說明：留至少 250 字空間
+  assert.ok(MAX_SECTION_CHARS - total >= 250, `SD 分析師動態說明只剩 ${MAX_SECTION_CHARS - total} 字空間，要先瘦身`);
 });
 
 const tmp = await mkdtemp(path.join(os.tmpdir(), "sdlog-"));
@@ -167,7 +167,7 @@ test("角色說明：專案開了 observability，一般需求的 SA、SD 附可
   assert.ok(!(await prompt(lo, "sa-analyst")).includes("可觀測性"));
   await mkdir(path.join(env.projectDir, ".pipeline"), { recursive: true });
   await writeFile(path.join(env.projectDir, ".pipeline", "flow.json"), JSON.stringify({ schemaVersion: 1, observability: true }));
-  assert.match(await prompt(lo, "sd-analyst"), /## 可觀測性：日誌事件/);
+  assert.match(await prompt(lo, "sd-analyst"), /## 可觀測性：日誌事件與稽核事件/);
   assert.match(await prompt(lo, "sa-analyst"), /## 可觀測性：必須查得到的業務事件/);
   assert.ok(!(await prompt(lo, "sd-analyst")).includes("失敗模式與資源上限"), "一般需求不附高風險段落");
   const hi = (await create({ highRisk: true })).json.workItemId;

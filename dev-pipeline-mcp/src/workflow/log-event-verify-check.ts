@@ -1,11 +1,12 @@
 // 驗證師抽查日誌事件（批次 2S-b）。純文字加讀檔檢查，回傳違規逐項說明（空陣列＝合格）。
-// verify.md：「## 日誌事件抽查」表（事件名｜結果｜位置）——SD「日誌事件」表每一列各一列，結果只能「通過」「不通過」；
+// verify.md：「## 日誌事件抽查」表（事件名｜結果｜位置）——SD「日誌事件」表與「稽核事件」表（不含「不需稽核」）每一列各一列，結果只能「通過」「不通過」；
 // 結果為「通過」時位置要寫檔案路徑加行號或方法，有專案目錄就打開該檔案，確認在專案內、存在、且檔案內容真的出現該事件名；
 // 有任何「不通過」時整體結論不可是 PASS。限制：只確認事件名字串出現在所指的檔案，查不到是否在對的位置、是否真的會被執行。
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileOf, LOCATOR_RE } from "./failure-impl-check.js";
 import { parseLogEvents } from "./sd-log-event-check.js";
+import { auditEventNames } from "./sd-audit-event-check.js";
 import { extractSection } from "./reuse-record-check.js";
 import { parseTable } from "./md-table.js";
 
@@ -33,9 +34,9 @@ function checkLocation(name: string, location: string, projectDir: string): stri
 }
 
 export function checkLogEventVerification(verifyText: string, sdText: string, fileName: string, projectDir: string | null | undefined): string[] {
-  const events = parseLogEvents(sdText);
+  const events = [...parseLogEvents(sdText).map((e) => ({ name: e.name })), ...auditEventNames(sdText).map((name) => ({ name }))];
   if (events.length === 0) return []; // SD 沒有日誌事件由 SD 檢查回報
-  const hint = `表格欄位：${HEADER.join("｜")}，SD「日誌事件」每一列各一列，結果填「${RESULT_PASS}」或「${RESULT_FAIL}」，位置寫記錄該事件的檔案路徑加行號或方法（例如 src/api/login.js:42）`;
+  const hint = `表格欄位：${HEADER.join("｜")}，SD「日誌事件」「稽核事件」每一列各一列，結果填「${RESULT_PASS}」或「${RESULT_FAIL}」，位置寫記錄該事件的檔案路徑加行號或方法（例如 src/api/login.js:42）`;
   const body = extractSection(verifyText, LOG_VERIFY_SECTION);
   if (body === null) return [`${fileName} 缺少「## ${LOG_VERIFY_SECTION}」章節（${hint}）`];
   const table = parseTable(body);
