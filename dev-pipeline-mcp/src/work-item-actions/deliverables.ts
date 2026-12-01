@@ -20,6 +20,7 @@ import { checkSdFailureModes } from "../workflow/sd-failure-mode-check.js";
 import { checkSaBusinessEvents, checkSdLogEvents } from "../workflow/sd-log-event-check.js";
 import { checkSdAuditEvents } from "../workflow/sd-audit-event-check.js";
 import { checkLogEventVerification } from "../workflow/log-event-verify-check.js";
+import { checkSpecCrossCheck } from "../workflow/spec-cross-check.js";
 import { authorizationApplies, observabilityApplies } from "./observability-scope.js";
 import { checkSaNarrativeSection } from "../workflow/sd-log-event-check.js";
 import { checkSdPermissions, parsePermissionCodes, PERMISSION_FILE } from "../workflow/permission-check.js";
@@ -232,6 +233,13 @@ async function loadPermissionRegistry(projectDir: string | null | undefined): Pr
   return { exists: true, codes: new Set(parsePermissionCodes(doc.content).map((p) => p.code)) };
 }
 
+/** 高風險規格驗證師：spec-check.md 的「高風險交叉核對」表；缺檔由一般交件檢查回報。 */
+async function specCrossProblems(dir: string, def: WorkflowDefinition): Promise<string[]> {
+  const file = def.artifacts.find((a) => a.id === "spec-check")?.file;
+  const text = file ? await readOptional(path.join(dir, file)) : undefined;
+  return file === undefined || text === undefined ? [] : checkSpecCrossCheck(text, file).map((v) => `高風險交叉核對檢查未通過：${v}`);
+}
+
 /** 驗證師抽查日誌事件：verify.md「日誌事件抽查」對照 SD「日誌事件」表，並打開位置的檔案確認含事件名；缺檔由一般交件檢查回報。 */
 async function logEventVerifyProblems(dir: string, def: WorkflowDefinition, projectDir: string | null | undefined): Promise<string[]> {
   const file = def.artifacts.find((a) => a.id === "verify")?.file;
@@ -334,6 +342,7 @@ export async function checkDeliverables(dir: string, roleId: string, def: Workfl
   if (roleId === "backend-engineer") problems.push(...(await checkLayers(dir, def, ctx.projectDir)));
   if ((roleId === "backend-engineer" || roleId === "frontend-engineer") && ctx.highRisk === true) problems.push(...(await failureImplProblems(dir, def, roleId, ctx.projectDir)));
   if ((roleId === "verifier" || roleId === "tester") && ctx.highRisk === true) problems.push(...(await failureVerifyProblems(dir, def, roleId)));
+  if (roleId === "spec-verifier" && ctx.highRisk === true) problems.push(...(await specCrossProblems(dir, def)));
   if (roleId === "verifier" && observability) problems.push(...(await logEventVerifyProblems(dir, def, ctx.projectDir)));
   if (roleId === "arch-pre" || roleId === "arch-post") problems.push(...(await checkArch(dir, def, roleId)));
   problems.push(...checkPointers(dir, roleId, def, ctx.legacy === true));

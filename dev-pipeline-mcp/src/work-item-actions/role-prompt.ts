@@ -11,6 +11,7 @@ import { nfrPromptSection } from "./nfr-prompt.js";
 import { failureModePromptSection } from "./failure-mode-prompt.js";
 import { authResourcePromptSection, businessEventPromptSection, logEventPromptSection, logVerifyPromptSection, permissionPromptSection } from "./log-event-prompt.js";
 import { authorizationApplies, observabilityApplies } from "./observability-scope.js";
+import { reviewerDynamicSections } from "./review-prompt.js";
 import { readPendingQuestions } from "./sa-notes-questions.js";
 import type { WorkItemArgs } from "./schema.js";
 
@@ -33,7 +34,11 @@ export async function handleRolePrompt(a: WorkItemArgs): Promise<ToolReply> {
   // 審查員不是流程角色（不在角色清單、不計入驗收），只有說明書；不附專案角色補充說明
   if (roleId === REVIEWER_ROLE_ID) {
     const section = decisionsPromptSection(decisionsOf(ctx.status), uncovered(await readPendingQuestions(ctx.dir), decisionsOf(ctx.status)), decisionsAfterSa(ctx.status).length);
-    return okReply({ workItemId: ctx.id, roleId, hasProjectRoleNotes: false, hasProjectGuide: false, prompt: section ? `${REVIEWER_PROMPT}\n${section}\n` : REVIEWER_PROMPT });
+    const reviewerHighRisk = ctx.status.high_risk === true;
+    const [reviewerObservability, reviewerAuthorization] = await Promise.all([observabilityApplies(reviewerHighRisk, ctx.status.project_dir).catch(() => false), authorizationApplies(reviewerHighRisk, ctx.status.project_dir).catch(() => false)]);
+    const dynamic = reviewerDynamicSections({ highRisk: reviewerHighRisk, observability: reviewerObservability, authorization: reviewerAuthorization });
+    const base = section ? `${REVIEWER_PROMPT}\n${section}\n` : REVIEWER_PROMPT;
+    return okReply({ workItemId: ctx.id, roleId, hasProjectRoleNotes: false, hasProjectGuide: false, prompt: dynamic.length > 0 ? `${base}\n${dynamic.join("\n\n")}\n` : base });
   }
   let projectNotes: string | undefined;
   let projectGuide: { title: string; text: string } | undefined;
