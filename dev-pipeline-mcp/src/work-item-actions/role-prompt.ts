@@ -9,6 +9,7 @@ import { multiModulePromptSection } from "./multi-module-prompt.js";
 import { loadNfrConfig } from "./nfr-load.js";
 import { nfrPromptSection } from "./nfr-prompt.js";
 import { failureModePromptSection } from "./failure-mode-prompt.js";
+import { logEventPromptSection } from "./log-event-prompt.js";
 import { readPendingQuestions } from "./sa-notes-questions.js";
 import type { WorkItemArgs } from "./schema.js";
 
@@ -45,7 +46,7 @@ export async function handleRolePrompt(a: WorkItemArgs): Promise<ToolReply> {
   if (ctx.status.high_risk === true) {
     const hrSection = highRiskPromptSection(roleId);
     if (hrSection) prompt = `${prompt}\n${hrSection}\n`;
-    if (roleId === "sd-analyst") prompt = `${prompt}\n${failureModePromptSection()}\n`;
+    if (roleId === "sd-analyst") prompt = `${prompt}\n${failureModePromptSection()}\n${logEventPromptSection()}\n`;
     if (roleId === SA_ROLE_ID) prompt = `${prompt}\n${nfrPromptSection((await loadNfrConfig(ctx.status.project_dir)).items)}\n`;
   }
   if (ctx.status.modules && ctx.status.modules.length > 0) {

@@ -125,7 +125,7 @@ async function saDir(sectionText) {
   await mkdir(path.join(dir, "sa-images"), { recursive: true });
   await fulfil(dir, "sa-analyst");
   let sa = withRequirementId(await readFile(path.join(dir, "01-sa.md"), "utf-8"));
-  if (sectionText) sa = sa.replace("## 帳號規則", `${sectionText}\n## 帳號規則`);
+  if (sectionText) sa = sa.replace("## 帳號規則", `${sectionText}\n## 必須查得到的業務事件\n- 帳號被停用\n## 帳號規則`);
   await writeFile(path.join(dir, "01-sa.md"), sa);
   return dir;
 }

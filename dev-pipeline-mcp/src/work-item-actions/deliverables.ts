@@ -17,6 +17,7 @@ import { loadNfrConfig } from "./nfr-load.js";
 import { checkArchitecture } from "../workflow/architecture-check.js";
 import { checkSdRollout } from "../workflow/sd-rollout-check.js";
 import { checkSdFailureModes } from "../workflow/sd-failure-mode-check.js";
+import { checkSaBusinessEvents, checkSdLogEvents } from "../workflow/sd-log-event-check.js";
 import { checkFailureTests, checkFailureVerification } from "../workflow/failure-verify-check.js";
 import { BE_SELF_CHECK_ITEMS, FE_SELF_CHECK_ITEMS, checkFailureLanding, checkFailureSelfCheck } from "../workflow/failure-impl-check.js";
 import { checkSaRequirementIds, checkSdTraceability, parseSaRequirementIds } from "../workflow/traceability-check.js";
@@ -94,6 +95,7 @@ async function checkSa(dir: string, legacy: boolean, highRisk: boolean, projectD
     const saText = await readFile(path.join(dir, SA_FILE_NAME), "utf-8");
     problems.push(...checkSaStandard(saText).map((v) => `SA 標準檢查未通過：${v}`));
     if (highRisk) problems.push(...checkSaRequirementIds(saText).map((v) => `SA 需求編號檢查未通過：${v}`));
+    if (highRisk) problems.push(...checkSaBusinessEvents(saText).map((v) => `SA 業務事件檢查未通過：${v}`));
     if (highRisk) problems.push(...checkSaNonFunctional(saText, (await loadNfrConfig(projectDir)).items).map((v) => `SA 非功能需求檢查未通過：${v}`));
   } catch (e) {
     problems.push(`SA 標準檢查失敗：${e instanceof Error ? e.message : String(e)}`);
@@ -145,7 +147,8 @@ async function checkSd(dir: string, def: WorkflowDefinition, projectDir: string 
     const saText = highRisk ? await readOptional(path.join(dir, SA_FILE_NAME)) : undefined;
     const trace = saText === undefined ? [] : checkSdTraceability(text, parseSaRequirementIds(saText).ids).map((v) => `SD 追溯檢查未通過：${v}`);
     const failureModes = highRisk ? checkSdFailureModes(text).map((v) => `SD 失敗模式檢查未通過：${v}`) : [];
-    return [...checkSdStructure(text, dir, projectDir, { legacy }).map((v) => `SD 標準檢查未通過：${v}`), ...rollout, ...trace, ...failureModes];
+    const logEvents = highRisk ? checkSdLogEvents(text).map((v) => `SD 日誌事件檢查未通過：${v}`) : [];
+    return [...checkSdStructure(text, dir, projectDir, { legacy }).map((v) => `SD 標準檢查未通過：${v}`), ...rollout, ...trace, ...failureModes, ...logEvents];
   } catch {
     return []; // 檔案缺漏已由一般交件檢查回報
   }
