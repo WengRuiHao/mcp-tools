@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /** work_item 單一工具的參數：以 action 分派，其餘欄位依動作選填（缺必填欄位由各動作回清楚錯誤）。 */
 
-export const WORK_ITEM_ACTIONS = ["create", "get", "role_prompt", "set_scope", "write", "attach", "render", "done", "confirm", "verdict", "update_requirement", "record_decision", "template", "deliver", "project_doc_read", "project_doc_write", "decommission_check", "allocate_migration"] as const;
+export const WORK_ITEM_ACTIONS = ["create", "get", "role_prompt", "set_scope", "write", "attach", "render", "done", "confirm", "verdict", "update_requirement", "record_decision", "template", "deliver", "project_doc_read", "project_doc_write", "decommission_check", "allocate_migration", "abandon"] as const;
 export type WorkItemAction = (typeof WORK_ITEM_ACTIONS)[number];
 
 const reasonsShape = {
@@ -19,7 +19,7 @@ const reviewShape = {
 };
 
 export const workItemShape = {
-  action: z.enum(WORK_ITEM_ACTIONS).describe("動作：create｜get｜role_prompt｜set_scope｜write｜attach｜render｜done｜confirm｜verdict｜update_requirement｜record_decision｜template｜deliver｜project_doc_read｜project_doc_write｜decommission_check｜allocate_migration"),
+  action: z.enum(WORK_ITEM_ACTIONS).describe("動作：create｜get｜role_prompt｜set_scope｜write｜attach｜render｜done｜confirm｜verdict｜update_requirement｜record_decision｜template｜deliver｜project_doc_read｜project_doc_write｜decommission_check｜allocate_migration｜abandon"),
   workItemId: z.string().optional().describe("工作項目編號（wi-YYYYMMDD-NNN）；create 以外都要"),
   projectDir: z.string().optional().describe("create：專案目錄絕對路徑（必須存在）"),
   title: z.string().optional().describe("create：標題"),
@@ -42,6 +42,7 @@ export const workItemShape = {
   note: z.string().optional().describe("allocate_migration：這支遷移腳本在做什麼（一句話）；同一工作項目、同模組、同說明重複呼叫會回同一個編號"),
   module: z.string().optional().describe("allocate_migration（資料擁有者模組，必須是本工作項目宣告的模組）／decommission_check：要下線的模組名稱（必須在專案層模組地圖 module-map.md）；唯讀，回依賴方、介面使用者、擁有的資料表、進行中功能、待處理跨模組請求，blockers 非空或 canDecommission=false 時不可下線"),
   section: z.string().optional().describe("project_doc_read／project_doc_write：段落式讀寫（只限 .md 專案層文件）：段落＝「## 標題」到下一個「## 」之前，section 填標題文字（例如「模組：訂單」）。read 回該段與 sectionSha256；write 的 content 必須剛好是該段（含「## 標題」行），既有段落要帶 expectedSectionSha256，只比對該段版本，其他段落不受影響；段落不存在則新增在最後（不需雜湊）"),
+  confirmedOwner: z.string().optional().describe("project_doc_write（cross-module-requests.md 把請求改成已受理或已拒絕時必填）：確認的對象模組負責人姓名，必須與模組地圖上登記的負責人一致；同時要 by:\"human\" 與 reason（使用者原話）。abandon 不需要"),
   expectedSectionSha256: z.string().optional().describe("project_doc_write（帶 section）：讀取該段時拿到的 sectionSha256；與目前該段不符就拒絕，要重讀後只重做自己的改動"),
   filename: z.string().optional().describe("project_doc_read／project_doc_write：專案層文件名稱（固定白名單，例如 architecture-decisions.md）；write：產出檔名（只能是流程定義的產出檔，例如 01-sa.md）"),
   content: z.string().optional().describe("write：檔案內容（上限 512KB）"),

@@ -105,6 +105,10 @@ export interface TicketStatus {
   kind?: "postmortem";
   /** 事後檢討的根因層（需求／設計／模組邊界／系統）；只有 kind 為 postmortem 才有。 */
   root_cause_layer?: string;
+  /** 工作項目已放棄（abandon）：時間與原因；沒放棄就沒有這個 key，簡單需求的狀態檔不受影響。 */
+  abandoned?: { at: string; reason: string };
+  /** 本工作項目確認過的跨模組請求受理／拒絕紀錄（最近 50 筆）：誰（對象模組負責人）、依據使用者哪句話；沒有就沒有這個 key。 */
+  request_decisions?: Array<{ at: string; request: string; from: string | null; to: string; owner: string; quote: string }>;
   /** 本需求宣告會動到的模組（專案開了 multiModule 才有）；沒宣告就沒有這個 key。 */
   modules?: string[];
   /** 本需求依賴的其他工作項目編號（同專案、專案開了 multiModule 才有）；沒宣告就沒有這個 key。 */

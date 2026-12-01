@@ -12,7 +12,7 @@ test("工具已註冊且 action 為必填 enum", async () => {
   const { tools } = await env.client.listTools();
   const t = tools.find((x) => x.name === "work_item");
   assert.ok(t);
-  assert.equal(t.inputSchema.properties.action.enum.length, 18); // 含 project_doc_read／project_doc_write／decommission_check／allocate_migration
+  assert.equal(t.inputSchema.properties.action.enum.length, 19); // 含 project_doc_read／project_doc_write／decommission_check／allocate_migration／abandon
   assert.deepEqual(t.inputSchema.required, ["action"]);
 });
 

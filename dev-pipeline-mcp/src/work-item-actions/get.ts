@@ -56,6 +56,7 @@ export async function handleGet(a: WorkItemArgs): Promise<ToolReply> {
     ...(staleNote ? { upstreamMayBeStale: staleNote } : {}),
     ...(delivered.length > 0 ? { deliveredFiles: delivered } : {}),
     ...(summaryFile ? { summaryFile } : {}),
+    ...(s.abandoned ? { abandoned: s.abandoned } : {}),
     ...(await projectDocsField(s.project_dir)),
     ...(await multiModuleFieldsFor(ctx.id, s)),
     ...(await tableOverlapField(ctx.id, s, ctx.dir)),

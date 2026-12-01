@@ -1727,8 +1727,8 @@
  },
  "toolCount": 43,
  "work_item": {
-  "descriptionLength": 4310,
-  "descriptionSha256": "201d9297e1670addb7a56abd03c50baa2556d68dbe5055a9b3c8633a3393fc52",
+  "descriptionLength": 4610,
+  "descriptionSha256": "3c4e44387d12357b2ff2ce25fd3cf60e983dfe9397ea35289dfaa8c0b046e204",
   "inputSchema": {
    "$schema": "http://json-schema.org/draft-07/schema#",
    "additionalProperties": false,
@@ -1739,8 +1739,8 @@
      "type": "boolean"
     },
     "action": {
-     "descriptionLength": 201,
-     "descriptionSha256": "4b9f9dfcc5a6d523b4ae2f13745b70c7133f7f308887b93324dd426efc7d90ed",
+     "descriptionLength": 209,
+     "descriptionSha256": "8ce9a753e974f8b3aad1833a0f6e8d357d8720aaa73d5acb3fbe33c45a6b3a9e",
      "enum": [
       "create",
       "get",
@@ -1759,7 +1759,8 @@
       "project_doc_read",
       "project_doc_write",
       "decommission_check",
-      "allocate_migration"
+      "allocate_migration",
+      "abandon"
      ],
      "type": "string"
     },
@@ -1792,6 +1793,11 @@
       "human",
       "agent"
      ],
+     "type": "string"
+    },
+    "confirmedOwner": {
+     "descriptionLength": 132,
+     "descriptionSha256": "23bf7bdfe1ebc7284e7b74533534c2a528f673266641ca4ff2b58f90290e4c8a",
      "type": "string"
     },
     "content": {
@@ -2102,7 +2108,7 @@
    ],
    "type": "object"
   },
-  "paramCount": 45
+  "paramCount": 46
  },
  "write_project_file": {
   "descriptionLength": 352,

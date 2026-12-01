@@ -1,4 +1,5 @@
 import { updateStatus } from "../pipeline-store.js";
+import { requestDecisions } from "../cross-module-requests.js";
 import { CAPACITY_FILE, capacityDocProblems, parseCapacityAssumptions } from "../capacity-assumptions.js";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -118,6 +119,30 @@ async function guardLegacyAdditions(projectDir: string, filename: string, a: Wor
   if (problem) throw new WorkItemActionError(problem);
 }
 
+/**
+ * 跨模組請求被改成「已受理」「已拒絕」要由對象模組負責人本人確認：by:"human"、reason（使用者原話）、confirmedOwner（負責人姓名，
+ * 模組地圖上有登記負責人時必須相符）。程式無法驗證對話對象的真實身分，這裡擋的是 AI 不經使用者自己受理或拒絕，並留下紀錄。
+ */
+async function guardRequestDecisions(projectDir: string, filename: string, a: WorkItemArgs): Promise<Array<{ request: string; from: string | null; to: string; owner: string; quote: string }>> {
+  const before = (await readProjectDoc(projectDir, filename)).content;
+  const after = a.section !== undefined ? replaceSection(before, a.section, a.content ?? "") : (a.content ?? "");
+  const decisions = requestDecisions(before, after);
+  if (decisions.length === 0) return [];
+  const list = decisions.map((d) => `${d.request.workItemId}→${d.request.module}（${d.to}）`).join("、");
+  const quote = (a.reason ?? "").trim();
+  const owner = (a.confirmedOwner ?? "").trim();
+  if (a.by !== "human") throw new WorkItemActionError(`跨模組請求改成「已受理」「已拒絕」要由對象模組負責人本人確認（${list}）：帶 by="human"、reason（使用者原話）與 confirmedOwner（負責人姓名）；AI 不能自己受理或拒絕`);
+  if (quote.length < 2) throw new WorkItemActionError(`受理或拒絕跨模組請求要附使用者原話：reason 至少 2 字（${list}）`);
+  if (owner === "") throw new WorkItemActionError(`受理或拒絕跨模組請求要填 confirmedOwner（對象模組負責人姓名；${list}）`);
+  const map = await readProjectDoc(projectDir, MODULE_MAP_FILE).catch(() => null);
+  const owners = new Map((map && map.exists ? parseModuleMap(map.content) : []).map((m) => [m.name, m.owner] as const));
+  for (const d of decisions) {
+    const expected = owners.get(d.request.module);
+    if (expected && expected !== owner) throw new WorkItemActionError(`對象模組「${d.request.module}」登記的負責人是「${expected}」，不是「${owner}」；受理或拒絕要由負責人本人確認（模組地圖有誤請先更新）`);
+  }
+  return decisions.map((d) => ({ request: `${d.request.workItemId}｜${d.request.module}｜${d.request.content}`, from: d.from ?? null, to: d.to, owner, quote }));
+}
+
 /** project_doc_write：整份寫入；帶 expectedSha256 時與目前版本不符會拒絕（回 conflict:true）。 */
 export async function handleProjectDocWrite(a: WorkItemArgs): Promise<ToolReply> {
   const { workItemId, filename } = need("project_doc_write", a, ["workItemId", "filename"]);
@@ -125,6 +150,7 @@ export async function handleProjectDocWrite(a: WorkItemArgs): Promise<ToolReply>
   assertName(filename);
   const { id, dir, projectDir, status } = await projectDirOf(workItemId);
   if (filename === LEGACY_EXCEPTIONS_FILE) await guardLegacyAdditions(projectDir, filename, a, status);
+  const decisionRecords = filename === CROSS_REQUESTS_FILE ? await guardRequestDecisions(projectDir, filename, a) : [];
   let result;
   let content = a.content;
   let before = filename === MODULE_MAP_FILE ? (await readProjectDoc(projectDir, filename)).content : "";
@@ -140,7 +166,7 @@ export async function handleProjectDocWrite(a: WorkItemArgs): Promise<ToolReply>
   }
   if (result.changed) {
     const at = new Date().toISOString();
-    const updated = await updateStatus(id, (s) => ({ ...s, project_doc_changes: [...(s.project_doc_changes ?? []), { doc: filename, at, sha256: result.sha256 }].slice(-MAX_RECORDED_CHANGES) }));
+    const updated = await updateStatus(id, (s) => ({ ...s, project_doc_changes: [...(s.project_doc_changes ?? []), { doc: filename, at, sha256: result.sha256 }].slice(-MAX_RECORDED_CHANGES), ...(decisionRecords.length > 0 ? { request_decisions: [...(s.request_decisions ?? []), ...decisionRecords.map((d) => ({ ...d, at }))].slice(-MAX_RECORDED_CHANGES) } : {}) }));
     // 索引列出專案層文件；更新失敗不影響寫入，只附警告
     const indexWarning = await refreshIndexDoc({ dir, status: updated });
     const mapProblems = filename === MODULE_MAP_FILE ? [...moduleMapProblems(parseModuleMap(content), parseGlossary(content)), ...glossaryProblems(parseGlossary(content)), ...scenarioProblems(parseModuleMap(content), parseScenarios(content)), ...contractExampleProblems(parseModuleMap(content), parseContractExamples(content)), ...interfaceConditionProblems(content)] : [];

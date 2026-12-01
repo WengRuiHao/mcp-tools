@@ -50,6 +50,9 @@ function isFinished(status: TicketStatus): boolean {
   return d === "confirmed" || d === "passed";
 }
 
+/** 不再進行中：已完成，或已放棄（放棄的項目不再計入重疊警告）。 */
+const isClosed = (status: TicketStatus): boolean => isFinished(status) || status.abandoned !== undefined;
+
 /** 同專案、尚未完成、宣告了模組，且與 modules 有交集的其他工作項目。壞掉讀不到的工作項目略過。 */
 export async function findModuleOverlaps(projectDir: string, selfId: string, modules: readonly string[]): Promise<OverlapWarning[]> {
   if (modules.length === 0) return [];
@@ -64,7 +67,7 @@ export async function findModuleOverlaps(projectDir: string, selfId: string, mod
     } catch {
       continue;
     }
-    if (!sameDir(status.project_dir, projectDir) || !status.modules?.length || isFinished(status)) continue;
+    if (!sameDir(status.project_dir, projectDir) || !status.modules?.length || isClosed(status)) continue;
     const shared = status.modules.filter((m) => mine.has(m));
     if (shared.length > 0) found.push({ workItemId: id, title: status.name ?? "", modules: shared });
   }
@@ -96,7 +99,7 @@ export async function findTableOverlaps(projectDir: string, selfId: string, self
     } catch {
       continue;
     }
-    if (!sameDir(status.project_dir, projectDir) || isFinished(status)) continue;
+    if (!sameDir(status.project_dir, projectDir) || isClosed(status)) continue;
     const shared = (await tablesIn(dir)).filter((t) => mine.has(t));
     if (shared.length > 0) found.push({ workItemId: id, title: status.name ?? "", tables: shared });
   }
