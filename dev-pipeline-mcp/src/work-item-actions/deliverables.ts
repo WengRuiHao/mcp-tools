@@ -21,6 +21,7 @@ import { checkSaBusinessEvents, checkSdLogEvents } from "../workflow/sd-log-even
 import { checkSdAuditEvents } from "../workflow/sd-audit-event-check.js";
 import { checkLogEventVerification } from "../workflow/log-event-verify-check.js";
 import { checkSpecCrossCheck } from "../workflow/spec-cross-check.js";
+import { checkSaDecommission } from "../decommission.js";
 import { authorizationApplies, observabilityApplies } from "./observability-scope.js";
 import { checkSaNarrativeSection } from "../workflow/sd-log-event-check.js";
 import { checkSdPermissions, parsePermissionCodes, PERMISSION_FILE } from "../workflow/permission-check.js";
@@ -35,7 +36,7 @@ import { checkConcurrencyCapacity } from "../workflow/concurrency-capacity-check
 import { parseCreateTables } from "../workflow/sql-schema-parse.js";
 import { checkBaselineTechStack, checkTechStack, TECH_STACK_FILE, BASELINE_FILE } from "../workflow/tech-stack-check.js";
 import { checkTestEvidence, EVIDENCE_DIR, TEST_FILE_NAME } from "../workflow/test-evidence-check.js";
-import { scenarioTestProblems, sdModuleMapProblems } from "./module-map-checks.js";
+import { saCapabilityProblems, scenarioTestProblems, sdModuleMapProblems } from "./module-map-checks.js";
 import { checkDrillEvidenceText } from "../workflow/drill-evidence-check.js";
 
 /** done 的交件檢查：回傳問題清單（空陣列＝合格）。檔名全部來自流程定義，不接受使用者輸入。 */
@@ -84,7 +85,7 @@ async function checkVerdictFile(file: string, routeOnFail: Record<string, string
   return [];
 }
 
-async function checkSa(dir: string, legacy: boolean, highRisk: boolean, projectDir?: string | null, observability = false, authorization = false): Promise<string[]> {
+async function checkSa(dir: string, legacy: boolean, highRisk: boolean, projectDir?: string | null, observability = false, authorization = false, kind?: string): Promise<string[]> {
   if ((await sizeOf(path.join(dir, SA_FILE_NAME))) === null) return [`缺少 ${SA_FILE_NAME}，無法檢查 SA 截圖`];
   const problems: string[] = [];
   try {
@@ -103,6 +104,7 @@ async function checkSa(dir: string, legacy: boolean, highRisk: boolean, projectD
     const saText = await readFile(path.join(dir, SA_FILE_NAME), "utf-8");
     problems.push(...checkSaStandard(saText).map((v) => `SA 標準檢查未通過：${v}`));
     if (highRisk) problems.push(...checkSaRequirementIds(saText).map((v) => `SA 需求編號檢查未通過：${v}`));
+    if (kind === "decommission") problems.push(...checkSaDecommission(saText).map((v) => `SA 下線檢查未通過：${v}`));
     if (observability) problems.push(...checkSaBusinessEvents(saText).map((v) => `SA 業務事件檢查未通過：${v}`));
     if (authorization) problems.push(...checkSaSensitive(saText).map((v) => `SA 敏感資料檢查未通過：${v}`));
     if (authorization) problems.push(...checkSaNarrativeSection(saText, SA_AUTH_SECTION, "這個功能有哪些資源與動作需要授權", "「訂單：查詢、取消」").map((v) => `SA 授權資源檢查未通過：${v}`));
@@ -296,6 +298,8 @@ export interface DeliverableContext {
   projectDir?: string | null | undefined;
   /** 既有系統才需要既有資料表。 */
   baseline?: string | undefined;
+  /** 工作項目類型（postmortem、decommission）；一般需求沒有。 */
+  kind?: string | undefined;
   /** 全新待選風格已確認選定的風格檔名（mockup-confirm 目前是核准狀態才有值）。 */
   selectedStyle?: string | undefined;
   /** 舊版面工作項目（快照含 flow-analyst）：ER 圖 Mermaid 內嵌文件、SD 沒有流程圖章節、SA 可含 mermaid，新舊格式都收。 */
@@ -330,7 +334,8 @@ export async function checkDeliverables(dir: string, roleId: string, def: Workfl
       problems.push(`專案 flow.json 無法使用：${e instanceof Error ? e.message : String(e)}`);
     }
   }
-  if (roleId === "sa-analyst") problems.push(...(await checkSa(dir, ctx.legacy === true, ctx.highRisk === true, ctx.projectDir, observability, authorization)));
+  if (roleId === "sa-analyst") problems.push(...(await saCapabilityProblems(dir, ctx.projectDir, ctx.modules, ctx.highRisk === true).catch((e) => [`SA 能力宣告檢查失敗：${e instanceof Error ? e.message : String(e)}`])));
+  if (roleId === "sa-analyst") problems.push(...(await checkSa(dir, ctx.legacy === true, ctx.highRisk === true, ctx.projectDir, observability, authorization, ctx.kind)));
   if (roleId === "db-designer") problems.push(...checkTableSchemas(dir, { baseline: ctx.baseline, projectDir: ctx.projectDir, legacy: ctx.legacy }).map((v) => `資料表結構文件檢查未通過：${v}`));
   if (roleId === "db-designer" && ctx.highRisk === true) problems.push(...(await concurrencyProblems(dir)));
   if (roleId === "mockup-designer") problems.push(...checkMockupDir(dir, { selectedStyle: ctx.selectedStyle }).map((v) => `mockup 檢查未通過：${v}`));

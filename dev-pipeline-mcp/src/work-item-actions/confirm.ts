@@ -13,6 +13,8 @@ import { authorizeDecision, requireAgentRejectReason, requireHumanQuote, require
 import { MOCKUP_CONFIRM_GATE, moveLosingCandidates, validateSelected, type MovedCandidate } from "./mockup-select.js";
 import { requireHumanForIrreversible } from "./irreversible-guard.js";
 import { postmortemFollowUpProblem } from "../postmortem.js";
+import { markDecommissionedAfterAcceptance, requireDecommissionReady } from "./decommission.js";
+import { markCompletedCapabilities } from "./capability-mark.js";
 import { moduleCompletionHints, releaseProblems, requireDependenciesReady } from "./module-map-checks.js";
 import { recordRelease, resolveReleaseDue, todayIso } from "./release-record.js";
 import { recordEscalation, withoutEscalation } from "./review-escalation.js";
@@ -80,12 +82,13 @@ export async function handleConfirm(a: WorkItemArgs): Promise<ToolReply> {
     requireDecisionsReflected(ctx.status);
   }
   await requireHumanForIrreversible(ctx.dir, ctx.status, gateId, by, decision);
-  await requireDependenciesReady(ctx.status, gateId, by, decision);
+  await requireDependenciesReady(ctx.status, gateId, by, decision, ctx.dir);
+  await requireDecommissionReady(ctx.status, ctx.id, gateId, by, decision, a.confirmedOwner);
   if (gateId === FINAL_ACCEPTANCE_GATE && decision === "confirmed") {
     const followUp = postmortemFollowUpProblem(ctx.status);
     if (followUp) throw new WorkItemActionError(`關卡「${gateId}」：${followUp}。`);
   }
-  const released = await releaseProblems(ctx.status, gateId, by, decision);
+  const released = await releaseProblems(ctx.status, gateId, by, decision, ctx.dir);
   const releaseDue = released.length > 0 ? resolveReleaseDue(a.releaseDue, todayIso(new Date())) : undefined;
   requireHumanQuote(def, gateId, by, a.reason, decision);
   requireAgentRejectReason(gateId, by, decision, a.reason);
@@ -117,5 +120,7 @@ export async function handleConfirm(a: WorkItemArgs): Promise<ToolReply> {
   const release = released.length > 0 && ctx.status.project_dir && releaseDue ? await recordRelease(ctx.status.project_dir, { workItemId: ctx.id, problems: released, quote: a.reason ?? "", due: releaseDue }) : {};
   const deps = value === "confirmed" || value === "passed" ? (gateId === SA_CONFIRM_GATE || gateId === FINAL_ACCEPTANCE_GATE ? await dependencyWarningFields(updated) : {}) : {};
   const completion = gateId === FINAL_ACCEPTANCE_GATE && value === "confirmed" ? await moduleCompletionHints(updated.project_dir, ctx.id, updated.modules, updated.high_risk === true).catch(() => []) : [];
-  return okReply({ workItemId: ctx.id, gateId, decision: value, by, rewoundRoles: rewound, ...(alsoRewind.length > 0 ? { alsoRewind } : {}), ...style, ...summary, ...deps, ...release, ...(completion.length > 0 ? { moduleCompletionHints: completion } : {}), ...(indexWarning ? { indexWarning } : {}), ...nextBlock(viewFor(updated, def, overrideApplied)) });
+  const decommission = await markDecommissionedAfterAcceptance(updated, gateId, value);
+  const capabilities = gateId === FINAL_ACCEPTANCE_GATE && value === "confirmed" ? await markCompletedCapabilities(ctx.dir, updated) : {};
+  return okReply({ workItemId: ctx.id, gateId, decision: value, by, rewoundRoles: rewound, ...decommission, ...capabilities, ...(alsoRewind.length > 0 ? { alsoRewind } : {}), ...style, ...summary, ...deps, ...release, ...(completion.length > 0 ? { moduleCompletionHints: completion } : {}), ...(indexWarning ? { indexWarning } : {}), ...nextBlock(viewFor(updated, def, overrideApplied)) });
 }

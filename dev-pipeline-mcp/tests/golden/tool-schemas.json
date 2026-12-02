@@ -1865,10 +1865,11 @@
      "type": "boolean"
     },
     "itemKind": {
-     "descriptionLength": 66,
-     "descriptionSha256": "00ba2ea19df4ec101442114a1398ccca01fc261f83e0a7f831bf5bc30c9f5953",
+     "descriptionLength": 199,
+     "descriptionSha256": "376871995e534d5ba9c22c7575c1dd7c4759a9c2d6fa6bcb3844282deabc3bf5",
      "enum": [
-      "postmortem"
+      "postmortem",
+      "decommission"
      ],
      "type": "string"
     },

@@ -9,7 +9,7 @@ import { multiModulePromptSection } from "./multi-module-prompt.js";
 import { loadNfrConfig } from "./nfr-load.js";
 import { nfrPromptSection } from "./nfr-prompt.js";
 import { failureModePromptSection } from "./failure-mode-prompt.js";
-import { authResourcePromptSection, businessEventPromptSection, logEventPromptSection, logVerifyPromptSection, permissionPromptSection } from "./log-event-prompt.js";
+import { decommissionSaPromptSection, authResourcePromptSection, businessEventPromptSection, logEventPromptSection, logVerifyPromptSection, permissionPromptSection } from "./log-event-prompt.js";
 import { authorizationApplies, observabilityApplies } from "./observability-scope.js";
 import { reviewerDynamicSections } from "./review-prompt.js";
 import { readPendingQuestions } from "./sa-notes-questions.js";
@@ -72,6 +72,9 @@ export async function handleRolePrompt(a: WorkItemArgs): Promise<ToolReply> {
   if (observabilityPrompt && (await observabilityApplies(ctx.status.high_risk === true, ctx.status.project_dir).catch(() => false))) {
     prompt = `${prompt}\n${observabilityPrompt()}\n`;
   }
+  if (roleId === SA_ROLE_ID && ctx.status.kind === "decommission") prompt = `${prompt}
+${decommissionSaPromptSection(ctx.status.decommission_module)}
+`;
   const authorizationPrompt = AUTHORIZATION_PROMPTS[roleId];
   if (authorizationPrompt && (await authorizationApplies(ctx.status.high_risk === true, ctx.status.project_dir).catch(() => false))) {
     prompt = `${prompt}

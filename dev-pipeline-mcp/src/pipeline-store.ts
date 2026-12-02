@@ -101,8 +101,10 @@ export interface TicketStatus {
   has_db?: boolean;
   /** 高併發／高風險需求（SA 確認後鎖定）；只在 true 時才寫入，簡單需求的狀態檔不會多這個 key，同樣刻意不放進 NEW_STATUS。 */
   high_risk?: boolean;
-  /** 工作項目類型：只有事後檢討（postmortem）才有這個 key；一般需求沒有。 */
-  kind?: "postmortem";
+  /** 工作項目類型：只有事後檢討（postmortem）、模組下線（decommission）才有這個 key；一般需求沒有。 */
+  kind?: "postmortem" | "decommission";
+  /** 下線類型要下線的模組；只有 kind 為 decommission 才有。 */
+  decommission_module?: string;
   /** 事後檢討的根因層（需求／設計／模組邊界／系統）；只有 kind 為 postmortem 才有。 */
   root_cause_layer?: string;
   /** 工作項目已放棄（abandon）：時間與原因；沒放棄就沒有這個 key，簡單需求的狀態檔不受影響。 */

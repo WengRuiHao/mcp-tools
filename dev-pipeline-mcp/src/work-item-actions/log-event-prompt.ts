@@ -35,3 +35,11 @@ export function permissionPromptSection(): string {
 export function authResourcePromptSection(): string {
   return ["## 授權：資源與動作", "01-sa.md 要有「## 授權資源與動作」，每項一行（例如「訂單：查詢、取消」）；全部公開就寫「不適用：理由」。另要有「## 敏感資料」表「| 欄位 | 等級 |」（等級：個資、金流、憑證、機密），沒有就寫「不適用：理由」。"].join("\n");
 }
+
+/** 模組下線類型（itemKind=decommission）的 SA 說明。只在這個類型附加，不佔其他角色的字數預算。 */
+export function decommissionSaPromptSection(moduleName: string | undefined): string {
+  return [
+    "## 模組下線：SA 要寫什麼",
+    `這是模組${moduleName ? `「${moduleName}」` : ""}下線工作項目。01-sa.md 要有「## 下線範圍與理由」（範圍、為什麼下線），以及「## 資料處理」二選一：「移交給 <模組>」，或「封存後刪除」並寫明備份方式（不可逆；不接受留著不管）。用 decommission_check 看影響清單；仍有依賴方、介面使用者、進行中功能或待處理請求就不能進 SD 確認。`,
+  ].join("\n");
+}

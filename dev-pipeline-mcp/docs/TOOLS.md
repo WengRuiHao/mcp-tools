@@ -45,7 +45,7 @@
 
 ## work_item（非 Asana 的規格先行工作項目）
 
-單一工具，以 `action` 分派：`create`、`get`、`role_prompt`、`set_scope`、`write`、`attach`、`render`、`done`、`confirm`、`verdict`、`update_requirement`、`record_decision`、`template`、`deliver`、`project_doc_read`、`project_doc_write`、`decommission_check`、`allocate_migration`（後兩組是高併發設計層用的，見下方「高併發設計層」一節）。Asana 票單一律拒絕並轉介既有 Asana 工具。`confirm` 的 `by:"agent"` 只有關卡解析為 auto 且審查申報通過才成功；`final-acceptance` 與 manual 關卡只接受 `by:"human"`。參數與行為以工具自己的 description 為準。
+單一工具，以 `action` 分派：`create`、`get`、`role_prompt`、`set_scope`、`write`、`attach`、`render`、`done`、`confirm`、`verdict`、`update_requirement`、`record_decision`、`template`、`deliver`、`project_doc_read`、`project_doc_write`、`decommission_check`、`allocate_migration`、`abandon`（後面幾個是高併發設計層用的，見下方「高併發設計層」一節）。Asana 票單一律拒絕並轉介既有 Asana 工具。`confirm` 的 `by:"agent"` 只有關卡解析為 auto 且審查申報通過才成功；`final-acceptance` 與 manual 關卡只接受 `by:"human"`。參數與行為以工具自己的 description 為準。
 
 ### 高併發設計層（`work_item` 的 highRisk 與三個專案開關）
 
@@ -94,7 +94,17 @@
 | `cross-module-requests.md` | 跨模組請求，每行「- 工作項目編號｜對象模組｜內容｜狀態」 | 回 `crossModuleRequestWarnings`；`get` 回 `crossModuleRequests` |
 | `authorization-decisions.md`、`change-log.md`、`migration-registry.json` | 授權決策（目前只是預留名稱）、專案層變更紀錄、遷移腳本編號登記 | 遷移編號請用 `allocate_migration`，不要手改 |
 
-**相關 action**：`allocate_migration`（`workItemId`、`module`、`note`）向 `migration-registry.json` 領資料庫異動腳本編號，按資料擁有者模組分流（例如 `會員-001`），只限 `multiModule` 專案與本工作項目宣告的模組，重複呼叫回同一個編號；`decommission_check`（`workItemId`、`module`）唯讀，列出下線某模組會牽動的依賴方、介面使用者、資料表、進行中功能與待處理跨模組請求，仍有牽動就 `canDecommission=false`；`create` 帶 `itemKind:"postmortem"` 與必填 `rootCauseLayer`（需求／設計／模組邊界／系統）建立事後檢討，回覆附對應的後續處理提示。
+**工作項目類型（`create` 的 `itemKind`）**：
+- `postmortem`（事後檢討）：必填 `rootCauseLayer`（需求／設計／模組邊界／系統），回覆附後續處理提示；根因在**模組邊界**或**系統**時，最終驗收前必須用 `project_doc_write` 更新過對應專案層文件（`module-map.md`／`architecture-decisions.md`），否則擋住最終驗收。
+- `decommission`（模組下線）：必填 `module`，專案要適用多模組（高風險或 `flow.json` 開 `multiModule`）；自動宣告該模組。SA 要有「## 下線範圍與理由」與「## 資料處理」（二選一：「移交給 <模組>」或「封存後刪除」並寫備份方式，不接受留著不管）；SD 確認時，仍有依賴方、介面使用者、進行中功能或待處理請求就**擋住（不接受放行）**，通過後要負責人本人確認（`by:"human"`、`reason` 使用者原話、`confirmedOwner` 負責人姓名，須與模組地圖登記一致）；最終驗收通過後模組地圖自動標為「已下線」（條目保留；已下線的模組不得再被依賴或呼叫）並提醒另外廢止介面與權限碼。
+
+**模組必備能力**：模組地圖每個模組底下可寫「### 能力」，每行「- 名稱｜狀態：已完成／建置中／未建」（沒寫狀態視為未建）；有列能力的模組，所有能力都已完成才算已完成。功能的 SA 寫「## 完成的能力」（每行「- 模組.能力」，須已登記、且屬於本工作項目宣告的模組），SD 寫「## 依賴能力」（依賴的是哪項能力，不是整個模組），SD 確認時依賴的能力未完成就擋住 AI 代確認（使用者本人確認視為臨時放行並登記到 `release-register.md`）；最終驗收通過後，SA 宣告完成的能力自動標為已完成（模組全部能力完成且有「狀態」行時一併改為已完成），回覆附 `capabilitiesMarked`。
+
+**跨模組請求與放棄**：`cross-module-requests.md` 的請求狀態為 待受理／已受理／已完成／已撤回／已拒絕；把請求改成**已受理**或**已拒絕**時，`project_doc_write` 要帶 `by:"human"`、`reason`（使用者原話）、`confirmedOwner`（對象模組負責人姓名，須與模組地圖登記一致），AI 不能自己受理或拒絕，決定記在狀態檔 `request_decisions`。`abandon`（`workItemId`、`reason` 至少 4 字）把工作項目標為放棄（已通過最終驗收的不能放棄）：它提出的待受理／已受理請求自動改成已撤回並回報要通知的負責人（`notifyOwners`），放棄的項目不再計入其他功能的模組重疊警告。
+
+**歷史例外**：`legacy-exceptions.md` 只登記既有系統已存在的舊做法，所以只有既有系統（brownfield）的工作項目、且在 SA 確認之前才能**新增**例外；全新系統或 SA 已確認後新增會被拒絕，改既有條目的到期日或刪除不受影響。
+
+**相關 action**：`abandon` 見上；`allocate_migration`（`workItemId`、`module`、`note`）向 `migration-registry.json` 領資料庫異動腳本編號，按資料擁有者模組分流（例如 `會員-001`），只限 `multiModule` 專案與本工作項目宣告的模組，重複呼叫回同一個編號；`decommission_check`（`workItemId`、`module`）唯讀，列出下線某模組會牽動的依賴方、介面使用者、資料表、進行中功能與待處理跨模組請求，仍有牽動就 `canDecommission=false`；`create` 帶 `itemKind:"postmortem"` 與必填 `rootCauseLayer`（需求／設計／模組邊界／系統）建立事後檢討，回覆附對應的後續處理提示。
 
 **只警告不擋的回覆欄位**：`overlapWarnings`（進行中功能動到同一模組）、`tableOverlapWarnings`（同名資料表）、`dependencyWarnings`（依賴的工作項目未完成）、`moduleWarnings`（宣告的模組不在地圖）、`moduleCompletionHints`（最終驗收後可標為已完成的模組）、`releaseWarnings`、`legacyExceptionWarnings`、`capacityWarnings`，以及 `done` 的警告（介面執行條件與 SD 失敗模式不一致、SD 寫死角色名稱、日誌事件提到敏感欄位）。
 

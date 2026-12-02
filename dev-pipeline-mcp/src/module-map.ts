@@ -20,17 +20,44 @@ export interface InterfaceEntry {
   users: string[];
 }
 
+export const CAPABILITY_STATUSES = ["已完成", "建置中", "未建"] as const;
+export type CapabilityStatus = (typeof CAPABILITY_STATUSES)[number];
+
+/** 模組的一項必備能力（例如授權模組的「權限判斷」）；狀態沒寫視為未建。 */
+export interface CapabilityEntry {
+  name: string;
+  status: CapabilityStatus;
+  /** 寫了狀態但不是合法值時的原文（由結構檢查回報）。 */
+  rawStatus: string | undefined;
+}
+
 export interface ModuleEntry {
   name: string;
   owner: string | undefined;
   system: boolean;
   finished: boolean;
+  /** 狀態寫「已下線」：模組已經移除，地圖條目保留供查閱；其他模組不得再依賴或呼叫它。已下線同時視為已完成（不算開發中）。 */
+  decommissioned: boolean;
+  /** 必備能力清單（模組底下「### 能力」，每行「- 名稱｜狀態：已完成／建置中／未建」）；沒列就是空陣列。有列能力的模組，所有能力都已完成才算已完成。 */
+  capabilities: CapabilityEntry[];
   tables: string[];
   dependsOn: string[];
   interfaces: InterfaceEntry[];
 }
 
 const IFACE_HEADING = "對外介面";
+const CAPABILITY_HEADING = "能力";
+
+/** 能力清單的一行：「名稱｜狀態：已完成」；狀態沒寫視為未建。不是清單項目（沒有項目符號也沒有分隔符）的行略過。 */
+function parseCapabilityLine(raw: string): CapabilityEntry | null {
+  const bare = raw.replace(/^s*(?:[-*+]|d+[.)])s*/, "");
+  if (bare === raw && !/[｜|]/.test(raw)) return null;
+  const parts = bare.split(/[｜|]/).map((p) => p.replace(/[`*]/g, "").trim());
+  if (!parts[0]) return null;
+  const st = parts.slice(1).map((p) => /^狀態s*[:：]s*(.*)$/.exec(p)?.[1]?.trim()).find((v) => v !== undefined);
+  const valid = st !== undefined && (CAPABILITY_STATUSES as readonly string[]).includes(st);
+  return { name: parts[0], status: valid ? (st as CapabilityStatus) : "未建", rawStatus: st !== undefined && !valid ? st : undefined };
+}
 const IFACE_TYPES = ["同步呼叫", "事件"];
 
 /** 介面清單的一行：「名稱｜類型｜v版本｜摘要｜使用者：甲、乙」，除名稱外順序不拘。 */
@@ -64,12 +91,14 @@ export function parseModuleMap(text: string): ModuleEntry[] {
   const mods = heads.filter((h) => h.level === 2 && h.title.trim().startsWith(MODULE_PREFIX));
   return mods.map((h) => {
     const end = heads.find((x) => x.line > h.line && x.level <= 2);
-    const entry: ModuleEntry = { name: h.title.trim().slice(MODULE_PREFIX.length).trim(), owner: undefined, system: false, finished: true, tables: [], dependsOn: [], interfaces: [] };
+    const entry: ModuleEntry = { name: h.title.trim().slice(MODULE_PREFIX.length).trim(), owner: undefined, system: false, finished: true, decommissioned: false, capabilities: [], tables: [], dependsOn: [], interfaces: [] };
     let inIface = false;
+    let inCap = false;
     for (const raw of lines.slice(h.line, end ? end.line - 1 : lines.length)) {
       const heading = /^#{3,6}\s+(.+?)\s*#*\s*$/.exec(raw);
       if (heading) {
         inIface = strip(heading[1]) === IFACE_HEADING;
+        inCap = strip(heading[1]) === CAPABILITY_HEADING;
         continue;
       }
       if (inIface) {
@@ -77,14 +106,25 @@ export function parseModuleMap(text: string): ModuleEntry[] {
         if (it) entry.interfaces.push(it);
         continue;
       }
+      if (inCap) {
+        const cap = parseCapabilityLine(raw);
+        if (cap) entry.capabilities.push(cap);
+        continue;
+      }
       const kv = labelValue(raw);
       if (!kv) continue;
       if (kv.label === "負責人" && kv.value) entry.owner = kv.value;
       else if (kv.label === "類型") entry.system = strip(kv.value) === "系統模組";
-      else if (kv.label === "狀態") entry.finished = strip(kv.value) === "已完成";
+      else if (kv.label === "狀態") {
+        const st = strip(kv.value);
+        entry.decommissioned = st === "已下線";
+        entry.finished = st === "已完成" || st === "已下線";
+      }
       else if (kv.label === "擁有資料表") entry.tables = list(kv.value);
       else if (kv.label === "依賴模組") entry.dependsOn = list(kv.value);
     }
+    // 有列必備能力的模組：所有能力都已完成，模組才算已完成（已下線仍視為已完成）
+    if (entry.capabilities.length > 0 && !entry.decommissioned) entry.finished = entry.capabilities.every((c) => c.status === "已完成");
     return entry;
   });
 }
@@ -330,6 +370,7 @@ export function moduleMapProblems(mods: readonly ModuleEntry[], glossary?: reado
       else owner.set(t, m.name);
     }
     for (const d of m.dependsOn) if (!names.has(d) && !mods.some((x) => x.name === d)) out.push(`模組「${m.name}」依賴的「${d}」不存在於模組地圖`);
+    if (!m.decommissioned) for (const d of m.dependsOn) if (mods.some((x) => x.name === d && x.decommissioned)) out.push(`模組「${m.name}」依賴的「${d}」已下線，要先移除這個依賴`);
   }
   for (const m of mods) {
     const seen = new Set<string>();
@@ -459,6 +500,10 @@ export function checkCrossModuleCalls(mods: readonly ModuleEntry[], calls: reado
     const target = by.get(c.module);
     if (!target) {
       out.push(`跨模組呼叫的模組「${c.module}」不在模組地圖（呼叫「${c.module}.${c.iface}」）`);
+      continue;
+    }
+    if (target.decommissioned) {
+      out.push(`跨模組呼叫的模組「${c.module}」已下線，不能再呼叫（呼叫「${c.module}.${c.iface}」）`);
       continue;
     }
     const iface = target.interfaces.find((i) => i.name === c.iface);

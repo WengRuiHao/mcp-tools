@@ -23,8 +23,9 @@ export async function handleCreate(a: WorkItemArgs): Promise<ToolReply> {
       ...(a.highRisk !== undefined ? { highRisk: a.highRisk } : {}),
       ...(a.itemKind !== undefined ? { kind: a.itemKind } : {}),
       ...(a.rootCauseLayer !== undefined ? { rootCauseLayer: a.rootCauseLayer } : {}),
-      ...(a.modules !== undefined || dependsOn !== undefined ? { multiModule } : {}),
-      ...(a.modules !== undefined ? { modules: a.modules } : {}),
+      ...(a.module !== undefined ? { decommissionModule: a.module } : {}),
+      ...(a.modules !== undefined || dependsOn !== undefined || a.itemKind === "decommission" ? { multiModule } : {}),
+      ...(a.itemKind === "decommission" && a.module !== undefined ? { modules: [a.module.trim()] } : a.modules !== undefined ? { modules: a.modules } : {}),
       ...(dependsOn !== undefined ? { dependsOn } : {}),
       ...(a.styleSource !== undefined ? { styleSource: a.styleSource } : {}),
       ...(a.techSource !== undefined ? { techSource: a.techSource } : {}),
@@ -35,7 +36,7 @@ export async function handleCreate(a: WorkItemArgs): Promise<ToolReply> {
   } catch (e) {
     throw new WorkItemActionError(`建立工作項目失敗：${errorMessage(e)}`);
   }
-  const base = { workItemId: created.id, dir: created.dir, baseline: f.baseline, scope: f.scope, hasDb: f.hasDb, ...(a.highRisk === true ? { highRisk: true } : {}), ...postmortemFields(a.itemKind === "postmortem" ? a.rootCauseLayer : undefined), styleSource: created.styleSource, techSource: created.techSource };
+  const base = { workItemId: created.id, dir: created.dir, baseline: f.baseline, scope: f.scope, hasDb: f.hasDb, ...(a.highRisk === true ? { highRisk: true } : {}), ...postmortemFields(a.itemKind === "postmortem" ? a.rootCauseLayer : undefined), ...(a.itemKind === "decommission" ? { kind: "decommission", decommissionModule: a.module?.trim(), decommissionHint: "下線類型：SA 要寫「## 下線範圍與理由」與「## 資料處理」（移交給某模組，或封存後刪除並寫備份方式）；用 decommission_check 看影響清單，仍有依賴方會擋住 SD 確認；SD 確認要負責人本人確認（by=human、reason 原話、confirmedOwner）；最終驗收後模組在地圖自動標為已下線" } : {}), styleSource: created.styleSource, techSource: created.techSource };
   try {
     const ctx = await loadWorkItem(created.id);
     const v = await buildView(ctx);

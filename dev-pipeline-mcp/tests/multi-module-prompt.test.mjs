@@ -15,7 +15,7 @@ test("每個角色的動態段落（高風險＋多模組）合計不超過上�
     const total = mm.length + (highRiskPromptSection(id)?.length ?? 0);
     assert.ok(total <= MAX_SECTION_CHARS, `${id} 合計 ${total} 字超過 ${MAX_SECTION_CHARS}`);
   }
-  assert.equal(multiModulePromptSection("sa-analyst"), undefined, "沒有對應檢查的角色不附");
+  assert.equal(multiModulePromptSection("verifier"), undefined, "沒有對應檢查的角色不附");
 });
 
 test("SD 段落涵蓋程式會檢查的格式：跨模組呼叫、跨模組情境、契約範例、資料表擁有權", () => {

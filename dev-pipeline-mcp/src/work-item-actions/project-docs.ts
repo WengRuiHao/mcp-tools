@@ -1,5 +1,6 @@
 import { updateStatus } from "../pipeline-store.js";
 import { requestDecisions } from "../cross-module-requests.js";
+import { capabilityProblems } from "../capability.js";
 import { CAPACITY_FILE, capacityDocProblems, parseCapacityAssumptions } from "../capacity-assumptions.js";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -169,7 +170,7 @@ export async function handleProjectDocWrite(a: WorkItemArgs): Promise<ToolReply>
     const updated = await updateStatus(id, (s) => ({ ...s, project_doc_changes: [...(s.project_doc_changes ?? []), { doc: filename, at, sha256: result.sha256 }].slice(-MAX_RECORDED_CHANGES), ...(decisionRecords.length > 0 ? { request_decisions: [...(s.request_decisions ?? []), ...decisionRecords.map((d) => ({ ...d, at }))].slice(-MAX_RECORDED_CHANGES) } : {}) }));
     // 索引列出專案層文件；更新失敗不影響寫入，只附警告
     const indexWarning = await refreshIndexDoc({ dir, status: updated });
-    const mapProblems = filename === MODULE_MAP_FILE ? [...moduleMapProblems(parseModuleMap(content), parseGlossary(content)), ...glossaryProblems(parseGlossary(content)), ...scenarioProblems(parseModuleMap(content), parseScenarios(content)), ...contractExampleProblems(parseModuleMap(content), parseContractExamples(content)), ...interfaceConditionProblems(content)] : [];
+    const mapProblems = filename === MODULE_MAP_FILE ? [...moduleMapProblems(parseModuleMap(content), parseGlossary(content)), ...capabilityProblems(parseModuleMap(content)), ...glossaryProblems(parseGlossary(content)), ...scenarioProblems(parseModuleMap(content), parseScenarios(content)), ...contractExampleProblems(parseModuleMap(content), parseContractExamples(content)), ...interfaceConditionProblems(content)] : [];
     const capacityProblems = filename === CAPACITY_FILE ? capacityDocProblems(parseCapacityAssumptions(content)) : [];
     const permissionProblems = filename === PERMISSION_FILE ? permissionDocProblems(parsePermissionCodes(content)) : [];
     const legacyProblems = filename === LEGACY_EXCEPTIONS_FILE ? legacyExceptionProblems(content) : [];

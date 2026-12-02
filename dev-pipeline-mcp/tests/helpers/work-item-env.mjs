@@ -109,7 +109,7 @@ export async function fulfil(dir, roleId, opts = {}) {
     "baseline-survey": async () => { await w("baseline.md", BASELINE_TECH_OK); await w("impact.md", REUSABLE_LIST_OK); },
     "tech-selector": async () => w("tech-stack.md", techStackFor(JSON.parse(await readFile(path.join(dir, "status.json"), "utf-8")).tech_source)),
     "mockup-designer": () => w("sa-mockup/index.html", VALID_MOCKUP),
-    "sa-analyst": async () => { await w("01-sa.md", VALID_SA); await w("sa-notes.md", "## 待確認問題\n- 無\n"); await writeFile(path.join(dir, "sa-images", "a.png"), PNG); },
+    "sa-analyst": async () => { const decommission = await readFile(path.join(dir, "status.json"), "utf-8").then((x) => JSON.parse(x).kind === "decommission", () => false); await w("01-sa.md", decommission ? `${VALID_SA}\n## 下線範圍與理由\n整個訂單模組下線，改由新系統承接。\n\n## 資料處理\n移交給 新訂單\n` : VALID_SA); await w("sa-notes.md", "## 待確認問題\n- 無\n"); await writeFile(path.join(dir, "sa-images", "a.png"), PNG); },
     "db-designer": async () => { await w("02-db.sql", opts.sql ?? "CREATE TABLE t (id INT PRIMARY KEY);"); await w("TableSchema/t.md", VALID_TABLE_SCHEMA); await w("TableSchema/system-er.md", VALID_SYSTEM_ER); await w("TableSchema/_src/t.mmd", ER_SRC); await w("TableSchema/_src/system-er.mmd", ER_SRC); await w("TableSchema/er/t.png", PNG); await w("TableSchema/er/system-er.png", PNG); },
     "flow-analyst": async () => { await w("flow.mmd", "graph TD\nA-->B"); await writeFile(path.join(dir, "flow.png"), PNG); },
     "sd-analyst": async () => {
@@ -161,7 +161,10 @@ export async function runUntil(env, id, dir, stopBefore) {
       r = await env.call({ action: "verdict", workItemId: id, gateId: label, result: "pass", by: "agent", review: CLEAN_REVIEW });
     } else {
       const selected = label === "mockup-confirm" ? await selectedStyleArgs(dir) : {};
-      r = await env.call({ action: "confirm", workItemId: id, gateId: label, decision: "confirmed", by: kind, ...selected, ...(kind === "agent" ? { review: CLEAN_REVIEW } : { reason: "使用者說確認" }) });
+      // 下線類型的 SD 確認要負責人本人確認（by human、reason、confirmedOwner）
+      const decom = label === "sd-confirm" && JSON.parse(await readFile(path.join(dir, "status.json"), "utf-8")).kind === "decommission";
+      const by = decom ? "human" : kind;
+      r = await env.call({ action: "confirm", workItemId: id, gateId: label, decision: "confirmed", by, ...selected, ...(by === "agent" ? { review: CLEAN_REVIEW } : { reason: "使用者說確認" }), ...(decom ? { confirmedOwner: "小李" } : {}) });
     }
     if (r.isError) throw new Error(`推進到 ${label} 失敗：${r.text}`);
     env.cursor.set(id, i + 1);
