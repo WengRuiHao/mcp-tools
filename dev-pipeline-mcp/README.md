@@ -2,6 +2,10 @@
 
 獨立的 MCP server，讓**任何**支援 MCP 的 AI/host（不限 Claude Code）都能驅動「Asana 票單 → 分析師 → 工程師 → 驗證師」這條自動處理流程。
 
+> **兩種用法，各自獨立：**
+> - **有 Asana 問題單**：照下面的說明與 [docs/MANUAL.html](docs/MANUAL.html)。
+> - **沒有 Asana 問題單**（全新建置、既有系統增修、翻新）：用 `work_item`（規格先行流程），不需要 Asana 或 SVN，請看 [docs/WORK-ITEM-MANUAL.html](docs/WORK-ITEM-MANUAL.html)（安裝、開始使用、高風險需求與專案設定）；各檢查的細節見 [docs/TOOLS.md](docs/TOOLS.md) 的「高併發設計層」。
+
 ## 這個 MCP 不會自己思考
 
 跟內建呼叫某家模型 API 的「agent MCP」不同，這個 server **完全不呼叫任何 LLM**、不需要模型 API key。它只做兩件事：提供工具（抓票單、讀寫程式碼、跑 shell、管理追蹤紀錄）跟提供角色說明（`get_pipeline_overview`／`get_role_prompt`）。實際的分析、寫程式碼、驗證判斷，都是**連上這個 MCP 的那個 AI 自己的模型**在做——接 Claude、GPT、Gemini 都能用。

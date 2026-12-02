@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>dev-pipeline-mcp 使用手冊（不靠 Asana）</title>
+<meta name="description" content="下載 dev-pipeline-mcp 後，如何用 work_item 在沒有 Asana 問題單的情境下，進行全新建置、既有系統增修或翻新">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Noto+Serif+TC:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  :root {
+    --bg: #f6f4ef;
+    --bg-raised: #ffffff;
+    --ink: #1f2430;
+    --ink-soft: #565f70;
+    --line: #dedad0;
+
+    --accent: #2b6777;
+    --accent-2: #6d4c8a;
+    --accent-soft: #e2edee;
+    --accent-ink: #17414c;
+
+    --warn: #b9782e;
+    --warn-soft: #f6ecd9;
+    --stale: #a84b36;
+    --stale-soft: #f6e2dd;
+    --changed: #6d4c8a;
+    --changed-soft: #ece5f2;
+    --manual: #a3572a;
+    --manual-soft: #f4e6d5;
+    --good: #4c7a52;
+    --good-soft: #e2ede2;
+
+    --mono-bg: #eee9df;
+    --code-ink: #3a4352;
+    --shadow: 0 1px 2px rgba(31,36,48,0.06), 0 8px 24px rgba(31,36,48,0.08);
+    --shadow-lg: 0 4px 10px rgba(31,36,48,0.08), 0 20px 48px rgba(31,36,48,0.12);
+    --grain-op: 0.05;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #14181d; --bg-raised: #1c2127; --ink: #eceef2; --ink-soft: #a7b0c0; --line: #2c333c;
+      --accent: #74bcc7; --accent-2: #c3a8e6; --accent-soft: #1c3033; --accent-ink: #bfe4ea;
+      --warn: #e4a962; --warn-soft: #362c15;
+      --stale: #e08a70; --stale-soft: #362320;
+      --changed: #c3a8e6; --changed-soft: #2b2436;
+      --manual: #e0a06a; --manual-soft: #33261a;
+      --good: #93bd8f; --good-soft: #222b22;
+      --mono-bg: #232830; --code-ink: #cfd6e2;
+      --shadow: 0 1px 2px rgba(0,0,0,0.35), 0 8px 24px rgba(0,0,0,0.4);
+      --shadow-lg: 0 4px 10px rgba(0,0,0,0.4), 0 24px 56px rgba(0,0,0,0.5);
+      --grain-op: 0.08;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #14181d; --bg-raised: #1c2127; --ink: #eceef2; --ink-soft: #a7b0c0; --line: #2c333c;
+    --accent: #74bcc7; --accent-2: #c3a8e6; --accent-soft: #1c3033; --accent-ink: #bfe4ea;
+    --warn: #e4a962; --warn-soft: #362c15;
+    --stale: #e08a70; --stale-soft: #362320;
+    --changed: #c3a8e6; --changed-soft: #2b2436;
+    --manual: #e0a06a; --manual-soft: #33261a;
+    --good: #93bd8f; --good-soft: #222b22;
+    --mono-bg: #232830; --code-ink: #cfd6e2;
+    --shadow: 0 1px 2px rgba(0,0,0,0.35), 0 8px 24px rgba(0,0,0,0.4);
+    --shadow-lg: 0 4px 10px rgba(0,0,0,0.4), 0 24px 56px rgba(0,0,0,0.5);
+    --grain-op: 0.08;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg); color: var(--ink); margin: 0;
+    padding-inline: 20px; padding-block: 0 80px;
+    font-family: "IBM Plex Sans", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+    line-height: 1.65; font-size: 16px; position: relative; overflow-x: hidden;
+  }
+  h1, h2, h3 { font-family: "Fraunces", "Noto Serif TC", Georgia, serif; text-wrap: balance; color: var(--ink); }
+  code, .mono { font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace; }
+  .wrap { max-width: 900px; margin: 0 auto; position: relative; }
+
+  .ambient { position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--ink) 14%, transparent) 1px, transparent 0);
+    background-size: 22px 22px; opacity: var(--grain-op); }
+  .blob { position: absolute; border-radius: 50%; filter: blur(60px); pointer-events: none; z-index: -1; }
+  .blob.one { top: -120px; right: -100px; width: 340px; height: 340px; background: color-mix(in srgb, var(--accent) 30%, transparent); }
+  .blob.two { top: 420px; left: -140px; width: 300px; height: 300px; background: color-mix(in srgb, var(--changed) 22%, transparent); }
+
+  .hero { text-align: center; padding-block: 56px 20px; position: relative; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--accent-ink); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+    border-radius: 999px; padding: 6px 14px; margin-bottom: 22px; animation: rise .6s ease-out both; }
+  h1 { font-size: clamp(2rem, 1.5rem + 2.4vw, 2.9rem); margin: 0 0 14px; letter-spacing: -0.01em; animation: rise .7s .05s ease-out both; }
+  .lede { font-size: 1.1rem; color: var(--ink-soft); max-width: 52ch; margin: 0 auto; animation: rise .7s .12s ease-out both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+  @media (prefers-reduced-motion: reduce) { .eyebrow, h1, .lede { animation: none; } }
+
+  nav.toc { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 30px 0 8px; padding: 0; list-style: none; }
+  nav.toc a { font-size: 13px; color: var(--ink-soft); text-decoration: none; border: 1px solid var(--line); border-radius: 999px;
+    padding: 6px 12px; background: var(--bg-raised); transition: color .15s, border-color .15s, transform .15s; }
+  nav.toc a:hover { color: var(--accent-ink); border-color: var(--accent); transform: translateY(-1px); }
+
+  section { margin-top: 68px; scroll-margin-top: 24px; }
+  section > h2 { font-size: 1.5rem; margin: 0 0 6px; display: flex; align-items: baseline; gap: 10px; }
+  section > h2 .num { font-family: "IBM Plex Mono", monospace; font-size: .82rem; color: var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 2px 7px; }
+  section > .kicker { color: var(--ink-soft); margin: 0 0 24px; max-width: 66ch; }
+
+  .reveal { opacity: 0; transform: translateY(18px); transition: opacity .55s ease-out, transform .55s ease-out; }
+  .reveal.in { opacity: 1; transform: translateY(0); }
+  @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } }
+
+  .diagram-card { background: var(--bg-raised); border: 1px solid var(--line); border-radius: 18px; padding: 28px 20px; box-shadow: var(--shadow-lg); overflow-x: auto; }
+
+  .flow-steps { display: flex; align-items: stretch; gap: 0; min-width: 640px; justify-content: center; }
+  .flow-step { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 118px; flex-shrink: 0; }
+  .flow-step .badge { width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 1.6rem; background: var(--accent-soft); border: 2px solid var(--accent); box-shadow: var(--shadow); }
+  .flow-step .label { font-size: .82rem; text-align: center; color: var(--ink-soft); font-weight: 600; line-height: 1.35; }
+  .flow-connector { flex: 1; display: flex; align-items: center; margin-top: -34px; min-width: 24px; }
+  .flow-connector svg { width: 100%; height: 14px; overflow: visible; }
+  .flow-connector path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 6; }
+  .flow-connector.animate path { animation: dash 1.4s linear infinite; }
+  @keyframes dash { to { stroke-dashoffset: -24; } }
+  @media (prefers-reduced-motion: reduce) { .flow-connector.animate path { animation: none; } }
+
+  .stage-track { display: flex; flex-wrap: wrap; gap: 10px; min-width: 640px; }
+  .stage-chip { flex: 1; min-width: 110px; background: var(--accent-soft); color: var(--accent-ink); border: 1px solid var(--accent);
+    border-radius: 12px; padding: 12px 10px; text-align: center; font-size: .84rem; font-weight: 600; }
+  .stage-chip.good { background: var(--good-soft); color: var(--good); border-color: var(--good); }
+  .stage-arrow { display: flex; align-items: center; color: var(--ink-soft); font-size: 1.1rem; }
+
+  .conn-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  @media (max-width: 640px) { .conn-grid { grid-template-columns: 1fr; } }
+  .conn-card { background: var(--bg-raised); border: 1px solid var(--line); border-radius: 16px; padding: 22px; box-shadow: var(--shadow); transition: transform .18s, box-shadow .18s; }
+  .conn-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
+  .conn-card .id { display: inline-block; font-family: "IBM Plex Mono", monospace; font-size: .85rem;
+    background: var(--accent-soft); color: var(--accent-ink); border-radius: 8px; padding: 3px 10px; margin-bottom: 12px; }
+  .conn-card h3 { margin: 0 0 6px; font-size: 1.08rem; }
+  .conn-card p { margin: 0; color: var(--ink-soft); font-size: .95rem; }
+
+  .cat-list { display: flex; flex-direction: column; gap: 14px; }
+  details.cat { background: var(--bg-raised); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); overflow: hidden; transition: box-shadow .2s; }
+  details.cat:hover { box-shadow: var(--shadow-lg); }
+  details.cat summary { cursor: pointer; list-style: none; padding: 18px 20px; display: flex; align-items: center; gap: 14px; outline-offset: 4px; }
+  details.cat summary:focus-visible { outline: 2px solid var(--accent); }
+  details.cat summary::-webkit-details-marker { display: none; }
+  details.cat summary .emoji { font-size: 1.4rem; flex-shrink: 0; }
+  details.cat summary .title-block { flex: 1; min-width: 0; }
+  details.cat summary h3 { margin: 0; font-size: 1.04rem; font-family: "IBM Plex Sans","Noto Sans TC",sans-serif; font-weight: 600; }
+  details.cat summary .sub { margin: 2px 0 0; color: var(--ink-soft); font-size: .87rem; }
+  details.cat summary .badge-pill { flex-shrink: 0; font-size: .74rem; font-weight: 700; border-radius: 999px; padding: 4px 10px; }
+  details.cat summary .badge-pill.on { background: var(--good-soft); color: var(--good); }
+  details.cat summary .badge-pill.off { background: var(--mono-bg); color: var(--ink-soft); }
+  details.cat summary .chev { color: var(--ink-soft); transition: transform .2s; flex-shrink: 0; }
+  details.cat[open] summary .chev { transform: rotate(90deg); }
+  .cat-body { padding: 0 20px 20px; border-top: 1px solid var(--line); }
+  .cat-body .example { margin: 16px 0 18px; padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); color: var(--accent-ink); font-size: .92rem; }
+  .cat-body .example b { font-weight: 600; }
+  .cat-body .note { margin: 0 0 16px; padding: 12px 14px; border-radius: 12px; background: var(--warn-soft); color: var(--warn); font-size: .87rem; }
+  .tool-row { display: flex; gap: 12px; padding: 10px 0; border-top: 1px dashed var(--line); }
+  .tool-row:first-of-type { border-top: none; }
+  .tool-row code { flex-shrink: 0; font-size: .8rem; background: var(--mono-bg); color: var(--code-ink); padding: 4px 8px; border-radius: 6px; height: fit-content; white-space: nowrap; }
+  .tool-row span { color: var(--ink-soft); font-size: .92rem; }
+
+  .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .cat-card { border-radius: 14px; padding: 18px 20px; border: 1px solid; box-shadow: var(--shadow); }
+  .cat-card h3 { margin: 0 0 8px; font-size: 1.02rem; font-family: "IBM Plex Sans","Noto Sans TC",sans-serif; }
+  .cat-card p { margin: 0; font-size: .9rem; opacity: .92; }
+  .cat-card .pill { display: inline-block; font-size: .72rem; font-weight: 700; border-radius: 999px; padding: 3px 10px; margin-bottom: 10px; }
+
+  .scenario { background: var(--bg-raised); border: 1px solid var(--line); border-radius: 16px; padding: 20px; box-shadow: var(--shadow); margin-bottom: 16px; transition: transform .18s, box-shadow .18s; }
+  .scenario:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+  .scenario h3 { margin: 0 0 14px; font-size: 1rem; font-family: "IBM Plex Sans","Noto Sans TC",sans-serif; color: var(--ink-soft); font-weight: 600; }
+  .bubble { max-width: 82%; padding: 10px 14px; border-radius: 14px; margin-bottom: 10px; font-size: .95rem; }
+  .bubble.user { background: var(--accent); color: #fff; margin-left: auto; border-bottom-right-radius: 4px; }
+  .bubble.ai { background: var(--mono-bg); color: var(--ink); border-bottom-left-radius: 4px; }
+  .bubble .steps { display: block; margin-top: 8px; font-size: .82rem; opacity: .8; }
+  .bubble .steps code { font-family: "IBM Plex Mono", monospace; background: rgba(0,0,0,0.08); padding: 1px 6px; border-radius: 5px; }
+
+  details.tech { margin-top: 16px; border: 1px dashed var(--line); border-radius: 12px; background: var(--bg-raised); }
+  details.tech summary { cursor: pointer; list-style: none; padding: 12px 16px; font-size: .88rem; font-weight: 600; color: var(--ink-soft); display: flex; align-items: center; gap: 8px; }
+  details.tech summary::-webkit-details-marker { display: none; }
+  details.tech summary::before { content: "▶"; font-size: .7rem; color: var(--accent); transition: transform .15s; }
+  details.tech[open] summary::before { transform: rotate(90deg); }
+  details.tech .tech-body { padding: 4px 18px 18px; font-size: .88rem; color: var(--ink-soft); }
+  details.tech .tech-body ul { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 10px; }
+  details.tech .tech-body strong { color: var(--ink); }
+
+  .faq-item { border-top: 1px solid var(--line); padding: 16px 0; }
+  .faq-item:first-child { border-top: none; }
+  .faq-item h3 { margin: 0 0 6px; font-size: 1rem; font-family: "IBM Plex Sans","Noto Sans TC",sans-serif; font-weight: 600; }
+  .faq-item p { margin: 0; color: var(--ink-soft); font-size: .95rem; }
+
+  footer { margin-top: 76px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--ink-soft); font-size: .85rem; text-align: center; }
+</style>
+</head>
+<body>
+<style>
+  .mm-table { width: 100%; border-collapse: collapse; margin: 14px 0 6px; font-size: 14.5px; background: var(--bg-raised); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .mm-table th, .mm-table td { padding: 10px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+  .mm-table th { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+  .mm-table tr:last-child td { border-bottom: 0; }
+  .mm-table code, .mm-code code { font-size: 13px; }
+  .mm-code { background: var(--bg-raised); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin: 12px 0; overflow-x: auto; font-family: "IBM Plex Mono", Consolas, monospace; font-size: 13px; line-height: 1.6; white-space: pre; }
+  .mm-note { background: var(--warn-soft); border-left: 4px solid var(--warn); border-radius: 8px; padding: 12px 16px; margin: 14px 0; font-size: 14.5px; }
+  .mm-tag { display: inline-block; font-size: 12px; padding: 1px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-raised); margin-right: 4px; }
+  .mm-you { background: var(--manual-soft); border-color: var(--manual); }
+  @media (max-width: 640px) { .mm-table { display: block; overflow-x: auto; } }
+</style>
+
+<div class="ambient"></div>
+<div class="blob one"></div>
+<div class="blob two"></div>
+
+<div class="wrap">
+
+  <div class="hero">
+    <span class="eyebrow">🏗️ dev-pipeline-mcp · 不靠 Asana 的使用手冊</span>
+    <h1>沒有 Asana 問題單，也能讓 AI 把系統一步步做出來</h1>
+    <p class="lede">你有一個要做的需求——可能是全新蓋一套系統、在既有系統上增修功能，或是把舊系統翻新。你把需求告訴 AI 助理，它透過 <b>dev-pipeline-mcp</b> 的 <code>work_item</code> 工具，依序扮演分析師、設計師、工程師、驗證師、測試工程師，每一步都留下可追溯的文件；只有幾個關鍵時刻需要你拍板。</p>
+  </div>
+
+  <nav class="toc">
+    <a href="#what">這是什麼</a>
+    <a href="#install">安裝</a>
+    <a href="#start">開始使用</a>
+    <a href="#journey">一個工作項目的旅程</a>
+    <a href="#highrisk">高風險需求</a>
+    <a href="#settings">專案設定檔</a>
+    <a href="#docs">專案層文件</a>
+    <a href="#examples">範例對話</a>
+    <a href="#faq">常見問題</a>
+  </nav>
+
+  <section id="what" class="reveal">
+    <h2><span class="num">01</span> 這是什麼？適合誰？</h2>
+    <p class="kicker">這份手冊只講<b>沒有 Asana 問題單</b>的情境。如果你要處理的是 Asana 上的票單，請看 <a href="MANUAL.html">MANUAL.html</a>——兩條流程互不影響，各自獨立。</p>
+    <div class="conn-grid">
+      <div class="conn-card">
+        <span class="id">情境一</span>
+        <h3>全新建置</h3>
+        <p>專案還不存在，從需求開始：選技術、（高風險時）定架構、寫 SA／DB／SD 規格、寫程式、驗證、測試。</p>
+      </div>
+      <div class="conn-card">
+        <span class="id">情境二</span>
+        <h3>既有系統增修</h3>
+        <p>先盤點現況與影響範圍（不會憑空亂改），再走同一條規格先行流程；規格確認前不會動程式碼。</p>
+      </div>
+      <div class="conn-card">
+        <span class="id">情境三</span>
+        <h3>翻新</h3>
+        <p>既有系統換風格或換技術。翻新案不會替你猜畫面風格與技術，這兩件事一定要你明確指定。</p>
+      </div>
+    </div>
+    <p class="kicker" style="margin-top:18px">這個 MCP <b>自己不呼叫任何 AI 模型</b>、不需要模型的 API key：它提供工具與每個角色的做事說明，真正思考與寫程式的是你正在用的 AI 助理。所有進度都存在你專案資料夾裡的檔案，不是活在聊天記錄裡——關掉視窗、換一個 AI 接手，都能從中斷處繼續。</p>
+  </section>
+
+  <section id="install" class="reveal">
+    <h2><span class="num">02</span> 安裝（下載之後要做的事）</h2>
+    <p class="kicker">需要先安裝 <b>Node.js</b>。步驟只有兩個：建置、告訴你的 AI 工具它在哪裡。</p>
+    <div class="mm-code">cd dev-pipeline-mcp
+npm install
+npm run build</div>
+    <p class="kicker">接著把它登記到你使用的 AI 工具（任何支援 MCP 的工具都可以，不限 Claude Code）。設定長這樣，路徑換成你自己放的位置：</p>
+    <div class="mm-code">{
+  "mcpServers": {
+    "dev-pipeline-mcp": {
+      "command": "node",
+      "args": ["C:/你放的位置/dev-pipeline-mcp/dist/index.js"]
+    }
+  }
+}</div>
+    <div class="mm-note"><b>不需要 Asana 或 SVN。</b>README 提到的 <code>asana-mcp</code>、<code>svn-mcp</code> 是處理 Asana 票單才會用到的橋接對象，而且是第一次用到相關工具時才會啟動；只用本手冊的流程可以完全略過它們，也不需要任何 Asana token。</div>
+    <p class="kicker">選填：工作項目的索引預設放在 MCP 資料夾的 <code>data/</code>；想換位置，用環境變數 <code>ASANA_PIPELINE_DATA_DIR</code> 指定。工作項目的實際內容（規格、進度、紀錄）都在<b>你的專案資料夾</b>裡的 <code>.dev-pipeline/work-items/</code>。</p>
+    <p class="kicker"><b>建議做一次：</b>MCP 連線時附的使用說明主要是講 Asana 票單，所以請在你的 AI 工具的規則檔（例如 Claude Code 的 <code>CLAUDE.md</code>、Codex 的 <code>AGENTS.md</code>）加一句，AI 才知道沒有 Asana 時該怎麼走：</p>
+    <div class="mm-code">需求不是來自 Asana 時，用 dev-pipeline-mcp 的 work_item 工具：
+先 action=create 建立工作項目，之後每一步都先 action=get 看下一步該做什麼，
+切換角色前先 action=role_prompt 取得該角色的做事說明，照流程走，不要跳步。
+遇到需要使用者確認的關卡，一律停下來問我，不要代替我確認。</div>
+  </section>
+
+  <section id="start" class="reveal">
+    <h2><span class="num">03</span> 開始使用</h2>
+    <p class="kicker">你只要用白話跟 AI 說三件事：<b>要做什麼</b>、<b>做在哪個資料夾</b>、<b>是全新還是既有系統</b>。AI 會替你呼叫 <code>work_item</code>，你不需要自己記參數，下面只是對照給你看。</p>
+    <table class="mm-table">
+      <tr><th>你要做的事</th><th>告訴 AI 的重點</th><th>對應的建立參數</th></tr>
+      <tr><td>全新建置</td><td>專案資料夾、需求、前端／後端／兩者、要不要資料庫</td><td><code>baseline: "greenfield"</code>、<code>scope</code>（frontend／backend／both）、<code>hasDb</code></td></tr>
+      <tr><td>既有系統增修</td><td>同上，並說明是既有系統</td><td><code>baseline: "brownfield"</code></td></tr>
+      <tr><td>翻新</td><td>同既有系統，另外要明確說畫面風格與技術要沿用還是換</td><td><code>baseline: "brownfield"</code>、<code>renewal: true</code>、<code>styleSource</code>、<code>techSource</code></td></tr>
+      <tr><td>很多人同時用、出事代價大</td><td>請 AI 標成「高風險」（見第 05 節）</td><td><code>highRisk: true</code></td></tr>
+    </table>
+    <p class="kicker">建立之後，AI 會用 <code>get</code> 查「下一步由誰做、要交什麼」，一步步往下走。每個工作項目有自己的編號（例如 <code>wi-20261202-001</code>）和資料夾，裡面有一份 <code>00-索引.md</code>，隨時能看到進度。</p>
+  </section>
+
+  <section id="journey" class="reveal">
+    <h2><span class="num">04</span> 一個工作項目的旅程</h2>
+    <p class="kicker">AI 依序扮演下面這些角色，每個角色交出文件，程式會檢查交件格式；<b>標「你」的是需要你本人確認的關卡</b>，其餘由 AI 審查員核准，但只要它判斷「可能破壞既有功能」「不確定內容對不對」「涉及模組切分」，就會升級給你決定。</p>
+    <table class="mm-table">
+      <tr><th>順序</th><th>角色／關卡</th><th>做什麼</th><th>何時有</th></tr>
+      <tr><td>1</td><td>現況盤點／影響分析師</td><td>讀既有程式，寫現況與影響範圍</td><td>既有系統</td></tr>
+      <tr><td>2</td><td>技術選型 → <span class="mm-tag mm-you">你確認</span></td><td>決定語言與框架</td><td>每次</td></tr>
+      <tr><td>3</td><td>架構師 → <span class="mm-tag mm-you">你確認</span></td><td>決定資料庫、MQ、快取、一致性、分區與鎖；全新系統在 SA 之前，既有系統在 SA 之後</td><td>高風險</td></tr>
+      <tr><td>4</td><td>畫面 mockup → <span class="mm-tag mm-you">你確認</span></td><td>先做可點的畫面雛形給你看</td><td>有前端</td></tr>
+      <tr><td>5</td><td>SA 分析師 → SA 確認</td><td>寫客戶看得懂的需求規格（含截圖）；有疑問會列成「待確認問題」等你回答，<b>不會自己猜</b></td><td>每次</td></tr>
+      <tr><td>6</td><td>DB 設計師</td><td>資料表結構與 ER 圖</td><td>有資料庫</td></tr>
+      <tr><td>7</td><td>SD 分析師 → SD 確認</td><td>寫後端規格：每支 API 的輸入輸出、分層、流程圖</td><td>每次</td></tr>
+      <tr><td>8</td><td>規格驗證師</td><td>只看規格，驗證 SA 與 SD 串得起來，通過才能開工</td><td>每次</td></tr>
+      <tr><td>9</td><td>前端／後端工程師</td><td>寫程式，並說明改了什麼</td><td>依範圍</td></tr>
+      <tr><td>10</td><td>驗證師</td><td>對照規格檢查程式，判 PASS 或 FAIL</td><td>每次</td></tr>
+      <tr><td>11</td><td>測試工程師 → <span class="mm-tag mm-you">你最終驗收</span></td><td>跑測試、附證據；最後由你本人驗收才算結案</td><td>每次</td></tr>
+    </table>
+    <div class="mm-note"><b>AI 說 PASS 不等於結案。</b>最終驗收一定是你本人確認。連續失敗 3 次，AI 不能再自己判通過，會停下來交給你。</div>
+  </section>
+
+  <section id="highrisk" class="reveal">
+    <h2><span class="num">05</span> 高風險需求：什麼時候要標、會多做什麼</h2>
+    <p class="kicker">做「尖峰很多人同時用、重複送出會出事、資料不能丟」的功能（訂單、金流、庫存…）時，請 AI 在建立時標 <code>highRisk: true</code>。標了之後，每個階段會多一組<b>一定要寫、而且程式會檢查</b>的內容，所以會比較容易被擋——這是刻意的。</p>
+    <table class="mm-table">
+      <tr><th>階段</th><th>多出來的要求</th></tr>
+      <tr><td>SA</td><td>需求編號（R1、R2…）、非功能需求（尖峰人數、回應時間、可用時間、資料量…要有數字或標「待客戶確認」）、必須查得到的業務事件、授權資源與動作、敏感資料</td></tr>
+      <tr><td>架構</td><td>資料庫／MQ／快取／一致性／分區鎖的取捨表；系統層補充（部署、容量、災難復原、外部整合、舊系統遷移）</td></tr>
+      <tr><td>DB</td><td>並發與容量設計：預估資料量、並行衝突怎麼處理、冪等鍵（防重複送出）</td></tr>
+      <tr><td>SD</td><td>上線與回滾、每支 API 的失敗處理（逾時、重複請求、並行衝突、下游不可用、空值）、資源上限、日誌事件、稽核事件、權限碼、敏感資料處理</td></tr>
+      <tr><td>驗證／測試</td><td>逐項核對失敗處理真的寫進程式、日誌事件真的出現在程式碼裡；每個失敗情境至少一個測試；回滾演練證據</td></tr>
+    </table>
+    <p class="kicker">注意：程式只檢查「有寫、格式對、對得上、檔案存在」，<b>不保證設計本身正確</b>；數字合不合理、取捨選對沒，還是要你與審查員把關。涉及一致性模型、MQ 語意、分區鍵、鎖策略這類「錯了就全部重工」的取捨，AI 審查員不能自己通過，一定交給你決定。</p>
+  </section>
+
+  <section id="settings" class="reveal">
+    <h2><span class="num">06</span> 專案設定檔（選填）</h2>
+    <p class="kicker">不寫設定檔也能用。想讓<b>一般需求</b>也套用部分檢查，或調整非功能需求項目，在你的專案資料夾建立 <code>.pipeline/flow.json</code>：</p>
+    <div class="mm-code">{
+  "schemaVersion": 1,
+  "multiModule": true,
+  "observability": true,
+  "authorization": true
+}</div>
+    <table class="mm-table">
+      <tr><th>開關</th><th>預設</th><th>打開後</th></tr>
+      <tr><td><code>multiModule</code></td><td>關</td><td>工作項目可宣告動到哪些模組、依賴哪些工作項目；啟用模組地圖、資料表擁有權、模組間介面、跨模組請求、模組下線。<b>高風險工作項目不需要開，自動適用。</b></td></tr>
+      <tr><td><code>observability</code></td><td>關</td><td>一般需求也要寫日誌事件、稽核事件、必須查得到的業務事件（高風險一律要）</td></tr>
+      <tr><td><code>authorization</code></td><td>關</td><td>一般需求也要為每支 API 標權限碼、寫授權資源與敏感資料處理（高風險一律要）</td></tr>
+    </table>
+    <p class="kicker">三個開關互相獨立，可以只開其中一個。<b>沒標高風險、也沒開開關的工作項目，行為完全不變。</b>另外可用 <code>nfrItems</code> 增加非功能需求項目（預設 9 項：尖峰同時使用人數、單位時間處理量、回應時間、可用時間、資料量與年成長、資料保存期間、重複送出的容忍度、對帳或一致性要求、資料遺失容忍度），移除預設項目要寫理由。設定檔寫錯時，AI 會明確回報「專案 flow.json 無法使用」，不會悄悄當成沒設定。</p>
+  </section>
+
+  <section id="docs" class="reveal">
+    <h2><span class="num">07</span> 專案層文件：整個專案共用的那幾份</h2>
+    <p class="kicker">單一工作項目的文件放在它自己的資料夾；需要「整個專案共用、跨功能」的資訊，放在 <code>&lt;專案資料夾&gt;/.dev-pipeline/project-docs/</code>。這個資料夾<b>要提交進版本控制</b>，多人才會共用同一份。AI 用 <code>project_doc_read</code>／<code>project_doc_write</code> 讀寫，檔名限固定幾個：</p>
+    <table class="mm-table">
+      <tr><th>檔案</th><th>放什麼</th></tr>
+      <tr><td><code>module-map.md</code></td><td>模組地圖：有哪些模組、誰負責、擁有哪些資料表、對外介面、必備能力</td></tr>
+      <tr><td><code>permission-codes.md</code></td><td>權限碼登記表，每行「- order.cancel｜取消訂單」；SD 用到的權限碼要先在這裡登記</td></tr>
+      <tr><td><code>architecture-decisions.md</code></td><td>架構決策書與系統層補充</td></tr>
+      <tr><td><code>capacity-assumptions.md</code>、<code>release-register.md</code>、<code>legacy-exceptions.md</code>、<code>cross-module-requests.md</code></td><td>容量假設、臨時放行、歷史例外、跨模組請求（都帶到期日，逾期只提醒）</td></tr>
+      <tr><td><code>system-bpmn.bpmn</code></td><td>系統流程圖；寫入時會自動產出可雙擊開啟的 <code>system-bpmn.html</code></td></tr>
+    </table>
+    <p class="kicker">每份文件的格式與寫入時的檢查，見 <a href="TOOLS.md">TOOLS.md</a> 的「高併發設計層」。改錯了不用擔心：覆寫前會自動存歷史版本，可還原。</p>
+  </section>
+
+  <section id="examples" class="reveal">
+    <h2><span class="num">08</span> 範例對話</h2>
+    <div class="scenario">
+      <h3>情境一：全新建置一個高併發的下單功能</h3>
+      <div class="bubble user">我要在 D:/shop 做一個下單功能，前後端都要、要資料庫，尖峰會有幾千人同時下單，不能重複扣款。這是全新系統。</div>
+      <div class="bubble ai">這是高併發、不能重複扣款的需求，我會標成高風險。先確認技術：我建議……（列出語言與框架），你同意嗎？之後架構階段我會再跟你確認資料庫與 MQ 的取捨。
+        <span class="steps">背後呼叫：<code>work_item create</code>（highRisk、greenfield）→ <code>role_prompt</code> → 技術選型交件，等你確認</span>
+      </div>
+    </div>
+    <div class="scenario">
+      <h3>情境二：既有系統加功能</h3>
+      <div class="bubble user">在 D:/erp 的既有系統加一個「訂單匯出 Excel」，只要後端。</div>
+      <div class="bubble ai">我先讀現有程式盤點影響範圍，確認哪些會動到、哪些可以重用，再寫 SA。SA 有疑問的地方我會列成待確認問題，等你回答才往下。
+        <span class="steps">背後呼叫：<code>work_item create</code>（brownfield、backend）→ 現況盤點交件 → SA 交件</span>
+      </div>
+    </div>
+    <div class="scenario">
+      <h3>情境三：換一個 AI 接手繼續做</h3>
+      <div class="bubble user">繼續處理 wi-20261202-001。</div>
+      <div class="bubble ai">我看了它的進度：SA 已確認，現在卡在 SD，缺「失敗模式」那一節，我來補。
+        <span class="steps">背後呼叫：<code>work_item get</code> → 依「下一步」繼續</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq" class="reveal">
+    <h2><span class="num">09</span> 常見問題</h2>
+    <div class="faq-item">
+      <h3>AI 的交件被擋住了怎麼辦？</h3>
+      <p>正常現象。被擋的訊息會明確寫出缺哪一節、哪個欄位不對，AI 會照著補。如果它連續卡住，請它把擋住的原因貼給你看，再決定要補內容，還是這個需求其實不需要標高風險。</p>
+    </div>
+    <div class="faq-item">
+      <h3>AI 會不會在我確認之前就改我的程式碼？</h3>
+      <p>不會。寫程式的是「工程師」階段，它在 SA、SD 都確認並通過規格驗證<b>之後</b>才輪到。既有系統增修在確認前只會讀、不會改。</p>
+    </div>
+    <div class="faq-item">
+      <h3>進度存在哪裡？換電腦或換人接手怎麼辦？</h3>
+      <p>存在專案資料夾的 <code>.dev-pipeline/work-items/&lt;編號&gt;/</code>（個別工作項目）與 <code>.dev-pipeline/project-docs/</code>（專案共用文件）。把這些資料夾一起放進版本控制，別人拉下來就能接手。</p>
+    </div>
+    <div class="faq-item">
+      <h3>需求改了怎麼辦？</h3>
+      <p>請 AI 用 <code>update_requirement</code> 記錄新的需求全文；你的決定（待確認問題的答案、切分方式等）會用 <code>record_decision</code> 記下使用者原話，之後審查員只核對文件有沒有照決定寫，不會再問你一次。</p>
+    </div>
+    <div class="faq-item">
+      <h3>工作項目做到一半不做了？</h3>
+      <p>請 AI 用 <code>abandon</code> 標為放棄（要寫原因）。它提出的跨模組請求會自動撤回，也不再計入其他功能的模組重疊警告。已通過最終驗收的不能放棄。</p>
+    </div>
+    <div class="faq-item">
+      <h3>要下線一個模組呢？</h3>
+      <p>建立時用 <code>itemKind: "decommission"</code> 並指定模組。流程會要你寫下線範圍與資料處理（移交給哪個模組，或封存後刪除並寫備份方式），仍有依賴方就擋住，通過後要<b>模組負責人本人</b>確認；驗收後模組地圖自動標為「已下線」。</p>
+    </div>
+    <div class="faq-item">
+      <h3>跟 Asana 問題單流程是什麼關係？</h3>
+      <p>完全獨立。Asana 票單用 <a href="MANUAL.html">MANUAL.html</a> 的流程；本手冊的機制（高風險、模組、日誌稽核、授權等）只套用在 <code>work_item</code>，不會影響 Asana 票單。</p>
+    </div>
+    <div class="faq-item">
+      <h3>想知道每個檢查的細節與參數？</h3>
+      <p>看 <a href="TOOLS.md">TOOLS.md</a> 的「<code>work_item</code>」與「高併發設計層」兩節；設計背景與已知限制看 <a href="高併發流程設計進展.html">高併發流程設計進展.html</a>。</p>
+    </div>
+  </section>
+
+  <footer>dev-pipeline-mcp 不靠 Asana 的使用手冊 · 最後更新 2026-12-02</footer>
+</div>
+
+<script>
+  (function () {
+    var els = document.querySelectorAll(".reveal");
+    if (!("IntersectionObserver" in window)) { els.forEach(function (e) { e.classList.add("in"); }); return; }
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) { entry.target.classList.add("in"); io.unobserve(entry.target); }
+      });
+    }, { threshold: 0.08 });
+    els.forEach(function (e) { io.observe(e); });
+  })();
+</script>
+</body>
+</html>
