@@ -83,8 +83,7 @@ test("說明段落：涵蓋格式、與高風險＋失敗模式＋多模組合�
   assert.ok(total <= MAX_SECTION_CHARS, `合計 ${total} 字超過 ${MAX_SECTION_CHARS}`);
   assert.ok(businessEventPromptSection().includes("必須查得到的業務事件"));
   assert.ok(!(highRiskPromptSection("sa-analyst") ?? "").includes("必須查得到的業務事件"), "SA 業務事件說明已拆出，由可觀測性條件附加");
-  // 後面 2S-c／d／e 還要往 SD 加說明：留至少 250 字空間
-  assert.ok(MAX_SECTION_CHARS - total >= 250, `SD 分析師動態說明只剩 ${MAX_SECTION_CHARS - total} 字空間，要先瘦身`);
+  // 完整最壞情況（含授權段落）的餘量由 permission.test.mjs 鎖定
 });
 
 const tmp = await mkdtemp(path.join(os.tmpdir(), "sdlog-"));
