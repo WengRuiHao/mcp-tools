@@ -37,6 +37,10 @@ ul,ol{padding-left:22px}
 <a href="#s1">一 背景</a><a href="#s2">二 總體設計</a><a href="#s3">三 兩種情境</a><a href="#s4">四 各角色增加內容</a><a href="#s5">五 非功能需求</a><a href="#s6">六 可觀測性與安全設計</a><a href="#s7">七 缺漏流程清單</a><a href="#s8">八 系統 BPMN</a><a href="#s9">九 查證結果</a><a href="#s10">十 實作批次</a><a href="#s11">十一 待決定</a><a href="#s12">十二 已決定清單</a><a href="#s13">十三 已知限制</a>
 </nav>
 
+<div class="box">
+<b>適用範圍（先講清楚）：</b>這一個月的調整，全部是針對<b>沒有 Asana 問題單</b>的情境——用 <code>work_item</code>（規格先行流程）進行<b>全新建置、既有系統增修、翻新</b>時提出的；對應建立參數為 <code>baseline</code>（<code>greenfield</code> 全新建置、<code>brownfield</code> 既有系統增修）與 <code>renewal</code>（翻新案）。<b>Asana 問題單流程完全不受影響</b>（<code>get_pipeline_overview</code>、<code>dev-pipeline</code> skill、票單的分析師／工程師／驗證師、<code>.asana-pipeline/</code> 追蹤紀錄都沒有動，也不會用到本文件的任何檢查、開關或專案層文件）。使用手冊 MANUAL.html 是 Asana 問題單流程的手冊，所以不收錄本文件的內容；使用說明只放在 TOOLS.md 的「高併發設計層」一節。
+</div>
+
 <h2 id="s0">大統整（先看這一節）</h2>
 <div class="box">
 <b>一句話：</b>在現有「單一功能」的規格先行流程上，往上加「模組」與「系統」兩層，並把高併發、高風險的要求做成<b>有條件才啟用</b>的疊加層。所有機制都由三件事組成：文件欄位規格、引擎機械檢查、少數幾個必須你本人確認的點。目前所有批次（0、1、1P、1M、2M、1b、2、2S、3、4）都已實作完成，其中部分項目縮小範圍或改變做法（細節與「未做」清單見第十節與第十三節）。
