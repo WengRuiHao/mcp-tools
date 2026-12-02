@@ -47,7 +47,43 @@ test("git 工作樹：已修改、未追蹤列入；已刪除、二進位、被�
   } finally { cleanup(root); }
 });
 
-test("svn 工作副本：A／M／? 列入", { skip: !(hasCmd("svn") && hasCmd("svnadmin")) && "本機沒有 svn／svnadmin，略過" }, async () => {
+test("同一目錄同時多次呼叫：結果一致（共用同一次掃描）", { skip: !hasCmd("git") && "本機沒有 git，略過" }, async () => {
+  const root = makeTmp();
+  try {
+    git(root, "init", "-q");
+    write(root, "a.js", "1");
+    const [r1, r2, r3] = await Promise.all([getChangedFiles(root), getChangedFiles(root), getChangedFiles(root)]);
+    assert.deepEqual(r1, ["a.js"]);
+    assert.deepEqual(r2, r1);
+    assert.deepEqual(r3, r1);
+    // 掃描結束後不留下進行中記錄：改檔後再呼叫要拿到新結果
+    write(root, "b.js", "2");
+    assert.deepEqual(await getChangedFiles(root), ["a.js", "b.js"]);
+  } finally { cleanup(root); }
+});
+
+test("逾時設得極小：不拋例外，結果為 null 或正常清單（小 repo 可能在終止前就跑完）", { skip: !hasCmd("git") && "本機沒有 git，略過" }, async () => {
+  const root = makeTmp();
+  try {
+    git(root, "init", "-q");
+    write(root, "a.js", "1");
+    process.env.DEV_PIPELINE_VCS_TIMEOUT_MS = "1";
+    const result = await getChangedFiles(root);
+    assert.ok(result === null || (Array.isArray(result) && result.length === 1 && result[0] === "a.js"), `非預期結果：${JSON.stringify(result)}`);
+  } finally { delete process.env.DEV_PIPELINE_VCS_TIMEOUT_MS; cleanup(root); }
+});
+
+test("環境變數不是正整數時退回預設逾時（不會立刻逾時）", { skip: !hasCmd("git") && "本機沒有 git，略過" }, async () => {
+  const root = makeTmp();
+  try {
+    git(root, "init", "-q");
+    write(root, "a.js", "1");
+    process.env.DEV_PIPELINE_VCS_TIMEOUT_MS = "abc";
+    assert.deepEqual(await getChangedFiles(root), ["a.js"]);
+  } finally { delete process.env.DEV_PIPELINE_VCS_TIMEOUT_MS; cleanup(root); }
+});
+
+test("svn 工作副本：A／M／? 列入",{ skip: !(hasCmd("svn") && hasCmd("svnadmin")) && "本機沒有 svn／svnadmin，略過" }, async () => {
   const root = makeTmp();
   const repo = makeTmp();
   try {

@@ -1,20 +1,55 @@
-import { execFile } from "node:child_process";
+import { execFile, type ChildProcess } from "node:child_process";
 import { realpathSync, statSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { isExcluded, listProjectFiles, readSourceText, realProjectDir, resolveInside, toPosix } from "./scan.js";
 import { DEFAULT_DUP_OPTIONS, DupPathError } from "./types.js";
 
-const VCS_TIMEOUT_MS = 15000;
+const DEFAULT_VCS_TIMEOUT_MS = 15000;
 const MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
+
+/** 逾時毫秒數；可用環境變數覆寫（主要給測試用），非正整數時退回預設值。 */
+function vcsTimeoutMs(): number {
+  const raw = Number(process.env.DEV_PIPELINE_VCS_TIMEOUT_MS);
+  return Number.isInteger(raw) && raw > 0 ? raw : DEFAULT_VCS_TIMEOUT_MS;
+}
+
+/** 仍在執行的版控子程序；本程序結束時一併清掉，避免留下沒人收的 git／svn。 */
+const activeChildren = new Set<ChildProcess>();
+
+/**
+ * 連同子孫程序一起結束。Windows 上 `git` 是轉接殼，真正幹活的是它底下的 mingw64\git.exe，
+ * 只殺外層殼會留下孤兒，所以要用 taskkill /T 殺整棵樹。
+ */
+function killTree(child: ChildProcess): void {
+  if (child.pid === undefined) return;
+  if (process.platform === "win32") {
+    execFile("taskkill", ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true }, () => undefined);
+    return;
+  }
+  child.kill("SIGKILL");
+}
+
+process.once("exit", () => {
+  for (const child of activeChildren) killTree(child);
+});
 
 /** failOnWarning：svn 在非工作副本只印警告（結束碼 0），此時也視為失敗。 */
 function run(cmd: string, args: string[], cwd: string, failOnWarning = false): Promise<string | null> {
   return new Promise((done) => {
-    execFile(
+    // GIT_OPTIONAL_LOCKS=0：背景唯讀掃描不要為了更新 index 去搶鎖，避免與使用者自己的 git 指令互相卡住。
+    const env = { ...process.env, GIT_OPTIONAL_LOCKS: "0" };
+    const child = execFile(
       cmd, args,
-      { cwd, timeout: VCS_TIMEOUT_MS, maxBuffer: MAX_OUTPUT_BYTES, windowsHide: true, encoding: "utf8" },
-      (err, stdout, stderr) => done(err || (failOnWarning && /W?E?155007|not a working copy/i.test(stderr)) ? null : stdout),
+      { cwd, env, maxBuffer: MAX_OUTPUT_BYTES, windowsHide: true, encoding: "utf8" },
+      (err, stdout, stderr) => {
+        clearTimeout(timer);
+        activeChildren.delete(child);
+        done(err || (failOnWarning && /W?E?155007|not a working copy/i.test(stderr)) ? null : stdout);
+      },
     );
+    activeChildren.add(child);
+    // 不用 execFile 內建的 timeout：它在 Windows 上只殺外層程序，會留下孤兒。
+    const timer = setTimeout(() => killTree(child), vcsTimeoutMs());
   });
 }
 
@@ -79,7 +114,7 @@ async function svnChanged(realBase: string): Promise<string[] | null> {
     try { isDir = statSync(abs).isDirectory(); } catch { continue; }
     if (isDir) {
       if (line[0] === "?") {
-        const listing = listProjectFiles(realBase, DEFAULT_DUP_OPTIONS, Date.now() + VCS_TIMEOUT_MS, toPosix(path));
+        const listing = listProjectFiles(realBase, DEFAULT_DUP_OPTIONS, Date.now() + vcsTimeoutMs(), toPosix(path));
         found.push(...listing.files);
       }
       continue;
@@ -95,6 +130,16 @@ async function svnChanged(realBase: string): Promise<string[] | null> {
  */
 export async function getChangedFiles(projectDir: string): Promise<string[] | null> {
   const realBase = realProjectDir(projectDir);
+  const inFlight = inFlightByDir.get(realBase);
+  if (inFlight) return inFlight; // 同一目錄已有掃描在跑：共用結果，不再多開一個 git status
+  const pending = scanChanged(realBase).finally(() => inFlightByDir.delete(realBase));
+  inFlightByDir.set(realBase, pending);
+  return pending;
+}
+
+const inFlightByDir = new Map<string, Promise<string[] | null>>();
+
+async function scanChanged(realBase: string): Promise<string[] | null> {
   const git = await gitChanged(realBase);
   if (git !== null) return git;
   return svnChanged(realBase);
