@@ -307,11 +307,15 @@ export interface DeliverableContext {
   legacy?: boolean | undefined;
   /** SA／SD 第一次 write 時記下的版本管控歷程列數（status.version_row_baseline）；沒有就不檢查列數。 */
   versionRowBaseline?: { sa?: number; sd?: number; docs?: Record<string, number> } | undefined;
+  /** 變更需求模式：承接當下各文件版本管控歷程列數（SA／SD 要比它多一列）；非承接案為 undefined。 */
+  inheritedRows?: { sa?: number; sd?: number; docs?: Record<string, number> } | undefined;
+  /** 變更需求模式（status.based_on）：DB 結構文件檢查把承接來的資料表視為既有資料表。 */
+  basedOn?: boolean | undefined;
   /** 專案登記的修訂單位（可為空字串）；null／undefined＝沒登記，不檢查修訂單位欄。 */
   revisionUnit?: string | null | undefined;
 }
 
-const versionRowFor = (ctx: DeliverableContext, which: "sa" | "sd"): VersionRowContext => ({ baselineRows: ctx.versionRowBaseline?.[which], revisionUnit: ctx.revisionUnit });
+const versionRowFor = (ctx: DeliverableContext, which: "sa" | "sd"): VersionRowContext => ({ baselineRows: ctx.versionRowBaseline?.[which], revisionUnit: ctx.revisionUnit, inheritedRows: ctx.inheritedRows?.[which] });
 
 export async function checkDeliverables(dir: string, roleId: string, def: WorkflowDefinition, ctx: DeliverableContext = {}): Promise<string[]> {
   const role = def.roles.find((r) => r.id === roleId);
@@ -343,7 +347,7 @@ export async function checkDeliverables(dir: string, roleId: string, def: Workfl
   }
   if (roleId === "sa-analyst") problems.push(...(await saCapabilityProblems(dir, ctx.projectDir, ctx.modules, ctx.highRisk === true).catch((e) => [`SA 能力宣告檢查失敗：${e instanceof Error ? e.message : String(e)}`])));
   if (roleId === "sa-analyst") problems.push(...(await checkSa(dir, ctx.legacy === true, ctx.highRisk === true, ctx.projectDir, observability, authorization, ctx.kind, versionRowFor(ctx, "sa"))));
-  if (roleId === "db-designer") problems.push(...checkTableSchemas(dir, { baseline: ctx.baseline, projectDir: ctx.projectDir, legacy: ctx.legacy, versionRowBaselines: ctx.versionRowBaseline?.docs }).map((v) => `資料表結構文件檢查未通過：${v}`));
+  if (roleId === "db-designer") problems.push(...checkTableSchemas(dir, { baseline: ctx.basedOn === true ? "brownfield" : ctx.baseline, projectDir: ctx.projectDir, legacy: ctx.legacy, versionRowBaselines: ctx.versionRowBaseline?.docs }).map((v) => `資料表結構文件檢查未通過：${v}`));
   if (roleId === "db-designer" && ctx.highRisk === true) problems.push(...(await concurrencyProblems(dir)));
   if (roleId === "mockup-designer") problems.push(...checkMockupDir(dir, { selectedStyle: ctx.selectedStyle }).map((v) => `mockup 檢查未通過：${v}`));
   if (roleId === "sd-analyst") problems.push(...checkMermaidFile(dir).map((v) => `流程圖（flow.mmd）格式檢查未通過：${v}`));

@@ -29,6 +29,8 @@ export function countVersionRows(text: string): number | null {
 export interface VersionRowContext {
   /** 第一次 write 時記下的列數；沒有就不檢查列數。 */
   baselineRows?: number | undefined;
+  /** 承接案：承接當下的列數；最後必須比它多（本次新增一列）。 */
+  inheritedRows?: number | undefined;
   /** 專案登記的修訂單位；null／undefined＝沒登記（舊專案）不檢查，空字串＝必須留空。 */
   revisionUnit?: string | null | undefined;
 }
@@ -52,6 +54,7 @@ export function checkVersionRowRules(text: string, fileName: string, ctx: Versio
   const hit = PROCESS_WORDS.find((w) => note.includes(w));
   if (hit) problems.push(`${where}修訂說明含流程用語「${hit}」；請只寫這一版的內容是什麼（一句話），審查、打回、使用者決定這類流程過程不要寫進版本歷程`);
   problems.push(...checkVersionRowCount(text, fileName, ctx.baselineRows));
+  if (ctx.inheritedRows !== undefined && rows.length <= ctx.inheritedRows) problems.push(`${fileName}「${VERSION_HISTORY_HEADING}」仍是承接來的 ${rows.length} 列：承接案要在原有列之後新增一列（新版次大於上一列，修訂說明寫這次增修了什麼）`);
   if (ctx.revisionUnit !== undefined && ctx.revisionUnit !== null) {
     const unit = last[3] ?? "";
     if (ctx.revisionUnit === "" && unit !== "") problems.push(`${where}修訂單位「${unit}」不可自行填寫：這個專案登記的修訂單位是空白，這一欄請留空（不要填任何名稱）`);

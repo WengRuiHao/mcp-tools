@@ -3,7 +3,7 @@ import { SA_FILE_NAME } from "../workflow/sa-image-check.js";
 import { SD_FILE_NAME } from "../workflow/sd-structure-check.js";
 import { checkVersionRowCount, checkVersionRowRules, countVersionRows } from "../workflow/version-row-check.js";
 import type { WorkItemContext } from "./context.js";
-import { versionRowContextFor } from "./version-context.js";
+import { effectiveRowBaseline, isInheritedRowKey, versionRowContextFor } from "./version-context.js";
 
 const DOC_KEYS: Readonly<Record<string, "sa" | "sd">> = { [SA_FILE_NAME]: "sa", [SD_FILE_NAME]: "sd" };
 /** 資料表結構文件與系統 ER 圖（TableSchema/<名稱>.md）：只套列數基準，不套修訂說明／修訂單位規則。 */
@@ -21,7 +21,7 @@ export async function versionRowWarnings(ctx: WorkItemContext, filename: string,
   const rows = countVersionRows(content);
   const rowCtx = await versionRowContextFor(ctx.status, which);
   const warnings = checkVersionRowRules(content, filename, rowCtx);
-  if (rows !== null && (rowCtx.baselineRows === undefined || rows < rowCtx.baselineRows)) {
+  if (rows !== null && !isInheritedRowKey(ctx.status, which) && (rowCtx.baselineRows === undefined || rows < rowCtx.baselineRows)) {
     try {
       await updateStatus(ctx.id, (s) => ({ ...s, version_row_baseline: { ...(s.version_row_baseline ?? {}), [which]: Math.min(rows, s.version_row_baseline?.[which] ?? rows) } }));
     } catch {
@@ -34,9 +34,9 @@ export async function versionRowWarnings(ctx: WorkItemContext, filename: string,
 /** 資料表結構文件／系統 ER 圖 write 後：同 SA／SD，第一次記列數基準、之後超過回報、變少下修。 */
 async function schemaDocWarnings(ctx: WorkItemContext, filename: string, content: string): Promise<string[]> {
   const rows = countVersionRows(content);
-  const baseline = ctx.status.version_row_baseline?.docs?.[filename];
+  const baseline = effectiveRowBaseline(ctx.status)?.docs?.[filename];
   const warnings = checkVersionRowCount(content, filename, baseline);
-  if (rows !== null && (baseline === undefined || rows < baseline)) {
+  if (rows !== null && !isInheritedRowKey(ctx.status, filename) && (baseline === undefined || rows < baseline)) {
     try {
       await updateStatus(ctx.id, (s) => {
         const prev = s.version_row_baseline ?? {};

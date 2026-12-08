@@ -18,6 +18,7 @@ import { staleUpstreamNote } from "./stale-upstream.js";
 import { readPendingQuestions } from "./sa-notes-questions.js";
 import { escalationsOf } from "./review-escalation.js";
 import { buildView, nextBlock } from "./view.js";
+import { basedOnFields } from "./based-on-view.js";
 
 export async function handleGet(a: WorkItemArgs): Promise<ToolReply> {
   const { workItemId } = need("get", a, ["workItemId"]);
@@ -59,6 +60,7 @@ export async function handleGet(a: WorkItemArgs): Promise<ToolReply> {
     ...(delivered.length > 0 ? { deliveredFiles: delivered } : {}),
     ...(summaryFile ? { summaryFile } : {}),
     ...(s.abandoned ? { abandoned: s.abandoned } : {}),
+    ...(await basedOnFields(ctx.dir, s)),
     ...(await projectDocsField(s.project_dir)),
     ...(await multiModuleFieldsFor(ctx.id, s)),
     ...(await tableOverlapField(ctx.id, s, ctx.dir)),

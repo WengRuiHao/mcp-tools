@@ -90,6 +90,16 @@ export interface DecisionRecord {
   title?: string;
 }
 
+/** 承接紀錄（status.based_on）。inherited_rows 是承接當下各文件「版本管控歷程」列數（docs 的 key 為 TableSchema/<檔名>.md）。 */
+export interface BasedOnRecord {
+  id: string;
+  version: string;
+  copied_at: string;
+  source_hash: string;
+  mockup_hash: string;
+  inherited_rows: { sa?: number; sd?: number; docs?: Record<string, number> };
+}
+
 export interface TicketStatus {
   /** 這張票走的 workflow id；缺省（舊票單）或 "asana-ticket" 都代表原本的 8 階段流程。刻意不放進 NEW_STATUS，舊 status.json 讀出再寫回不會多出這個 key。 */
   workflow_id?: string;
@@ -107,6 +117,10 @@ export interface TicketStatus {
   decommission_module?: string;
   /** 事後檢討的根因層（需求／設計／模組邊界／系統）；只有 kind 為 postmortem 才有。 */
   root_cause_layer?: string;
+  /** 變更需求模式（create 帶 basedOn）：承接自哪個工作項目、承接當下的版本與各文件版本管控歷程列數、來源文件雜湊（判斷有沒有改過）、mockup 雜湊（確認時提示有無變更）。選填，不放進 NEW_STATUS。 */
+  based_on?: BasedOnRecord;
+  /** 最終驗收通過的承接案編號：本工作項目的規格已被新項目取代（deliver 拒絕輸出、索引提示）。選填，不放進 NEW_STATUS。 */
+  superseded_by?: string;
   /** 工作項目已放棄（abandon）：時間與原因；沒放棄就沒有這個 key，簡單需求的狀態檔不受影響。 */
   abandoned?: { at: string; reason: string };
   /** 本工作項目確認過的跨模組請求受理／拒絕紀錄（最近 50 筆）：誰（對象模組負責人）、依據使用者哪句話；沒有就沒有這個 key。 */

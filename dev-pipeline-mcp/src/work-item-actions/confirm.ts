@@ -9,6 +9,7 @@ import { WorkItemActionError, errorMessage, need, okReply, type ToolReply } from
 import { loadEffectiveDef, loadWorkItem } from "./context.js";
 import { SA_CONFIRM_GATE, requireDecisionsReflected, requireQuestionsDecided } from "./decisions.js";
 import { FINAL_ACCEPTANCE_GATE, writeFinalSummary } from "./final-summary-io.js";
+import { markSupersededAfterAcceptance } from "./based-on-view.js";
 import { authorizeDecision, requireAgentRejectReason, requireHumanQuote, requireReviewReasons, withReviewNote } from "./gate-guard.js";
 import { MOCKUP_CONFIRM_GATE, moveLosingCandidates, validateSelected, type MovedCandidate } from "./mockup-select.js";
 import { requireHumanForIrreversible } from "./irreversible-guard.js";
@@ -122,5 +123,6 @@ export async function handleConfirm(a: WorkItemArgs): Promise<ToolReply> {
   const completion = gateId === FINAL_ACCEPTANCE_GATE && value === "confirmed" ? await moduleCompletionHints(updated.project_dir, ctx.id, updated.modules, updated.high_risk === true).catch(() => []) : [];
   const decommission = await markDecommissionedAfterAcceptance(updated, gateId, value);
   const capabilities = gateId === FINAL_ACCEPTANCE_GATE && value === "confirmed" ? await markCompletedCapabilities(ctx.dir, updated) : {};
-  return okReply({ workItemId: ctx.id, gateId, decision: value, by, rewoundRoles: rewound, ...decommission, ...capabilities, ...(alsoRewind.length > 0 ? { alsoRewind } : {}), ...style, ...summary, ...deps, ...release, ...(completion.length > 0 ? { moduleCompletionHints: completion } : {}), ...(indexWarning ? { indexWarning } : {}), ...nextBlock(viewFor(updated, def, overrideApplied)) });
+  const superseded = await markSupersededAfterAcceptance(updated, ctx.id, gateId, value);
+  return okReply({ workItemId: ctx.id, gateId, decision: value, by, rewoundRoles: rewound, ...decommission, ...capabilities, ...superseded, ...(alsoRewind.length > 0 ? { alsoRewind } : {}), ...style, ...summary, ...deps, ...release, ...(completion.length > 0 ? { moduleCompletionHints: completion } : {}), ...(indexWarning ? { indexWarning } : {}), ...nextBlock(viewFor(updated, def, overrideApplied)) });
 }

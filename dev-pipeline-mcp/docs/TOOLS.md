@@ -45,6 +45,14 @@
 
 ## work_item（非 Asana 的規格先行工作項目）
 
+**變更需求模式（`create` 帶 `basedOn`）**：同一個功能後來又有新增或變更需求時，開新的工作項目承接既有項目，在原文件上增修，而不是從空白重寫。
+- `basedOn` 填同專案的工作項目編號，建立時把來源的 `01-sa.md`、`03-sd.md`、`sa-images/`、`sa-mockup/`、`TableSchema/`、`flow.mmd`／`flow.png` 複製進新目錄；來源的 `02-db.sql`、`02-db.md`、`sa-notes.md` 以唯讀參考名（`02-db.inherited.sql`、`02-db.inherited.md`、`sa-notes.inherited.md`）放入；過程紀錄（impl／verify／test／evidence／status／索引）不複製。`status.based_on` 記錄承接來源、版次、承接當下各文件版本管控歷程列數與來源雜湊。
+- 版本管控歷程：承接來的列原樣保留，SA／SD 必須新增剛好一列（列數 ≤ 承接列數 + 1，且至少 + 1）；資料表結構文件與系統 ER 圖只准 + 1，沒動到的不用改。沒有 `basedOn` 時維持「同一工作項目只留一列」。
+- DB：新的 `02-db.sql` 只寫本次異動；來源建表腳本裡的資料表視為既有資料表，`TableSchema/` 維持累積全貌，系統 ER 圖「本次新增」只標新表。
+- 角色說明（mockup／SA／DB／SD）自動附「承接案」段落；`get` 回 `basedOn`（來源、版次、`mockupChanged`、SA／SD 章節差異 `changeSummary`）。審查員說明書附「承接案審查」段落（以 `changeSummary` 為審查重心、判斷是否破壞來源內容）。mockup 確認關卡維持人工，`mockupChanged` 只當提示。`deliver` 在承接案只輸出 SA 有引用的圖，新版不再引用的舊圖不交付。
+- 來源未最終驗收會回 `basedOnWarnings`；來源已被承接並驗收的要改承接最新的；來源有進行中的承接案時擋下。不能搭配 `itemKind`。
+- 承接案最終驗收通過後，來源 `status.superseded_by` 指向新項目：`get` 顯示 `supersededBy`、索引提示、`deliver` 拒絕輸出來源（請改對新項目輸出累積版）。
+
 單一工具，以 `action` 分派：`create`、`get`、`role_prompt`、`set_scope`、`write`、`attach`、`render`、`done`、`confirm`、`verdict`、`update_requirement`、`record_decision`、`template`、`deliver`、`project_doc_read`、`project_doc_write`、`decommission_check`、`allocate_migration`、`abandon`（後面幾個是高併發設計層用的，見下方「高併發設計層」一節）。Asana 票單一律拒絕並轉介既有 Asana 工具。`confirm` 的 `by:"agent"` 只有關卡解析為 auto 且審查申報通過才成功；`final-acceptance` 與 manual 關卡只接受 `by:"human"`。參數與行為以工具自己的 description 為準。
 
 ### 高併發設計層（`work_item` 的 highRisk 與三個專案開關）

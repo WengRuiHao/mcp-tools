@@ -131,12 +131,25 @@ export interface SchemaCheckOptions {
   versionRowBaselines?: Readonly<Record<string, number>> | undefined;
 }
 
+/** 變更需求模式：承接來源的建表腳本（02-db.inherited.sql，唯讀參考）裡的資料表，視為既有資料表。 */
+export const INHERITED_DB_SQL_FILE = "02-db.inherited.sql";
+function readInheritedTables(workItemDir: string): SqlTable[] {
+  const file = path.join(workItemDir, INHERITED_DB_SQL_FILE);
+  try {
+    return existsSync(file) ? parseCreateTables(readFileSync(file, "utf-8")) : [];
+  } catch {
+    return [];
+  }
+}
+
 /** 既有資料表（僅 brownfield）：專案 .sql 掃描，加上 system-er.md「既有資料表」一節。 */
 export function loadExistingTables(workItemDir: string, sqlTables: readonly SqlTable[], opts: SchemaCheckOptions, sqlText = ""): SqlTable[] {
-  if (opts.baseline !== "brownfield") return [];
+  const inherited = readInheritedTables(workItemDir);
+  if (opts.baseline !== "brownfield" && inherited.length === 0) return [];
   const section = readExistingSection(path.join(workItemDir, TABLE_SCHEMA_DIR, SYSTEM_ER_FILE));
   const created = sqlTables.map((t) => t.name);
-  return applyAlterChanges(mergeExisting(scanProjectTables(opts.projectDir), section, created), parseAlterChanges(sqlText), created);
+  // 承接來源的建表腳本排在前面（專案 .sql 掃描與既有資料表一節同名時覆蓋它）
+  return applyAlterChanges(mergeExisting([...inherited, ...(opts.baseline === "brownfield" ? scanProjectTables(opts.projectDir) : [])], section, created), parseAlterChanges(sqlText), created);
 }
 
 /** 欄位清單表格內列出的欄位名（章節缺少或表頭不符回空陣列；格式問題由 checkColumnList 回報）。 */

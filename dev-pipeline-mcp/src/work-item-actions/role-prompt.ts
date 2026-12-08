@@ -6,6 +6,7 @@ import { loadWorkItem } from "./context.js";
 import { SA_ROLE_ID, decisionsAfterSa, decisionsOf, decisionsPromptSection, saDecisionsPromptSection, uncovered } from "./decisions.js";
 import { highRiskPromptSection } from "./high-risk-prompt.js";
 import { multiModulePromptSection } from "./multi-module-prompt.js";
+import { basedOnPromptSection, basedOnReviewerSection } from "./based-on-view.js";
 import { loadNfrConfig } from "./nfr-load.js";
 import { nfrPromptSection } from "./nfr-prompt.js";
 import { failureModePromptSection } from "./failure-mode-prompt.js";
@@ -36,7 +37,7 @@ export async function handleRolePrompt(a: WorkItemArgs): Promise<ToolReply> {
     const section = decisionsPromptSection(decisionsOf(ctx.status), uncovered(await readPendingQuestions(ctx.dir), decisionsOf(ctx.status)), decisionsAfterSa(ctx.status).length);
     const reviewerHighRisk = ctx.status.high_risk === true;
     const [reviewerObservability, reviewerAuthorization] = await Promise.all([observabilityApplies(reviewerHighRisk, ctx.status.project_dir).catch(() => false), authorizationApplies(reviewerHighRisk, ctx.status.project_dir).catch(() => false)]);
-    const dynamic = reviewerDynamicSections({ highRisk: reviewerHighRisk, observability: reviewerObservability, authorization: reviewerAuthorization });
+    const dynamic = [...reviewerDynamicSections({ highRisk: reviewerHighRisk, observability: reviewerObservability, authorization: reviewerAuthorization }), ...(basedOnReviewerSection(ctx.status) ? [basedOnReviewerSection(ctx.status) as string] : [])];
     const base = section ? `${REVIEWER_PROMPT}\n${section}\n` : REVIEWER_PROMPT;
     return okReply({ workItemId: ctx.id, roleId, hasProjectRoleNotes: false, hasProjectGuide: false, prompt: dynamic.length > 0 ? `${base}\n${dynamic.join("\n\n")}\n` : base });
   }
@@ -81,6 +82,8 @@ ${decommissionSaPromptSection(ctx.status.decommission_module)}
 ${authorizationPrompt()}
 `;
   }
+  const basedOnSection = basedOnPromptSection(roleId, ctx.status);
+  if (basedOnSection) prompt = `${prompt}\n${basedOnSection}\n`;
   if (ctx.status.modules && ctx.status.modules.length > 0) {
     const mmSection = multiModulePromptSection(roleId);
     if (mmSection) prompt = `${prompt}\n${mmSection}\n`;

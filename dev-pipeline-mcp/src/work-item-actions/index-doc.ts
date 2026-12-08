@@ -160,6 +160,15 @@ async function staleSection(dir: string, status: TicketStatus): Promise<string[]
   return note ? ["## 上游文件可能過期", "", note, ""] : [];
 }
 
+/** 變更需求模式：承接自哪個工作項目、是否已被後續項目取代。 */
+function basedOnSection(status: TicketStatus): string[] {
+  const lines = [
+    ...(status.based_on ? [`> 承接自 ${status.based_on.id}（承接時版次 ${status.based_on.version || "未知"}）：規格文件在原文件上增修。`] : []),
+    ...(status.superseded_by ? [`> 本工作項目的規格已被 ${status.superseded_by} 取代，交付請用 ${status.superseded_by}。`] : []),
+  ];
+  return lines.length > 0 ? [...lines, ""] : [];
+}
+
 /** 純函式的索引全文組裝（IO 結果由呼叫端量測）。 */
 export async function buildIndexDoc(dir: string, status: TicketStatus, def: WorkflowDefinition, overrideApplied = false): Promise<string> {
   const v = viewFor(status, def, overrideApplied);
@@ -171,6 +180,7 @@ export async function buildIndexDoc(dir: string, status: TicketStatus, def: Work
     "",
     `> 本檔由系統依進度紀錄自動產生，請勿手動修改。需求名稱：${title}｜目前階段：${v.summary}｜是否完成：${v.next.complete ? "是" : "否"}`,
     "",
+    ...basedOnSection(status),
     ...flowTable(rows),
     ...(await focusSection(dir, def, status)),
     ...(await deliveredSection(dir)),

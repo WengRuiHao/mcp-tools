@@ -102,7 +102,7 @@ const noChangeSourceProblem = (): string => `02-db.sql 只有註解（本次無�
 
 function existingSourceProblem(text: string, input: SystemErInput): string[] {
   const hasSection = parseExistingSection(text) !== null;
-  if (!input.brownfield || hasSection || scanProjectTables(input.projectDir).length > 0) return [];
+  if (!input.brownfield || hasSection || input.existing.length > 0 || scanProjectTables(input.projectDir).length > 0) return [];
   return [`${SYSTEM_ER_PATH} 既有系統取不到既有資料表（專案目錄掃不到 .sql 腳本；表結構若寫在程式碼內嵌字串，例如 src/db.js 的 SCHEMA，程式不會解析）：請查 db_schema 或讀該內嵌定義，在文件加「## ${EXISTING_HEADING}」表格（表頭：${EXISTING_HEADER.join("｜")}；說明欄註明來源檔；外鍵格式「欄位→父表.欄位」，多筆用「；」，沒有填「無」；確實沒有既有表就只留表頭）`];
 }
 

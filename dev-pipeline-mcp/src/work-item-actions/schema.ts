@@ -29,6 +29,7 @@ export const workItemShape = {
   hasDb: z.boolean().optional().describe("create／set_scope：是否需要 DB 設計"),
   highRisk: z.boolean().optional().describe("create／set_scope：是否高併發／高風險需求（預設 false；SA 確認後鎖定）"),
   itemKind: z.enum(["postmortem", "decommission"]).optional().describe("create：工作項目類型；postmortem＝事後檢討（上線後事故），必須同時給 rootCauseLayer；decommission＝模組下線，必須同時給 module（要下線的模組，專案要適用多模組：高風險或 flow.json 開 multiModule），SA 要寫下線範圍與資料處理，仍有依賴方就擋住 SD 確認，SD 確認要負責人本人確認，最終驗收後地圖標已下線；不給就是一般需求"),
+  basedOn: z.string().optional().describe("create：變更需求模式——承接既有工作項目（同專案的工作項目編號）。把來源的 SA／SD／DB 結構文件／mockup／截圖／流程圖複製進新目錄當起點，角色在原文件上增修（版本管控歷程只新增一列），其餘關卡照舊；最終驗收通過後來源被標為已取代。來源已被別的項目承接過要改承接最新的，同時承接同一來源會被擋。不能搭配 itemKind"),
   rootCauseLayer: z.enum(["需求", "設計", "模組邊界", "系統"]).optional().describe("create（itemKind=postmortem 必填）：事故的根因落在哪一層；建立後回覆與 get 會附對應的後續處理提示（改 SA／SD／模組地圖／架構決策書）"),
   modules: z.array(z.string()).optional().describe("create／set_scope：本需求會動到的模組名稱（最多 20 個，每個 60 字內）；只有專案 flow.json 開了 multiModule 才能給；SA 確認後鎖定；set_scope 給空陣列＝清除"),
   dependsOn: z.array(z.string()).optional().describe("create／set_scope：本需求依賴的其他工作項目編號（同專案，最多 10 個）；只有專案 flow.json 開了 multiModule 才能給；對方還沒完成時 get、set_scope、SA 確認與最終驗收會回 dependencyWarnings（只警告不擋）；set_scope 給空陣列＝清除"),

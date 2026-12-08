@@ -1,6 +1,6 @@
 import { ROOT_CAUSE_LAYERS, isRootCauseLayer } from "./postmortem.js";
 import path from "node:path";
-import { mkdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, rm, stat, writeFile } from "node:fs/promises";
 import { getTicketsIndexFile } from "./config-store.js";
 import { updateJsonFile, writeJsonFileAtomic } from "./atomic-store.js";
 import { createInitialStatus, updateStatus, type TicketStatus } from "./pipeline-store.js";
@@ -41,6 +41,8 @@ export interface CreateWorkItemInput {
   /** 專案設定檔（flow.json）有 styleGuide／techGuide，由呼叫端查好傳入（全新系統的預設值依此決定）。 */
   hasStyleGuide?: boolean;
   hasTechGuide?: boolean;
+  /** 建立目錄後、寫狀態檔前執行（變更需求模式複製承接檔案用）；回傳的欄位併進初始狀態。丟錯時刪掉新目錄、不登記索引。 */
+  prepare?: (dir: string) => Promise<Partial<TicketStatus>>;
 }
 
 export interface CreatedWorkItem {
@@ -54,7 +56,7 @@ const BASELINES: readonly string[] = ["greenfield", "brownfield"];
 const SCOPES: readonly string[] = ["frontend", "backend", "both"];
 const SUPPORTED_WORKFLOWS: readonly string[] = ["spec-first"];
 const TITLE_MAX_LEN = 40;
-const WORK_ITEMS_DIR = path.join(".dev-pipeline", "work-items");
+export const WORK_ITEMS_DIR = path.join(".dev-pipeline", "work-items");
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
 /** 決定 SA 是否已確認所依據的角色：該角色之後的階段代表 sa-confirm 已通過。 */
 const SA_ROLE_ID = "sa-analyst";
@@ -143,7 +145,15 @@ export async function createWorkItem(input: CreateWorkItemInput): Promise<Create
     await mkdir(dir, { recursive: true });
     await Promise.all(["sa-mockup", "sa-images", "evidence"].map((sub) => mkdir(path.join(dir, sub), { recursive: true })));
     await writeFile(path.join(dir, "item.md"), input.requirement, "utf-8");
+    let extra: Partial<TicketStatus> = {};
+    try {
+      extra = (await input.prepare?.(dir)) ?? {};
+    } catch (e) {
+      await rm(dir, { recursive: true, force: true });
+      throw e;
+    }
     const status = createInitialStatus({
+      ...extra,
       workflow_id: input.workflow,
       project_dir: projectDir,
       name: title,

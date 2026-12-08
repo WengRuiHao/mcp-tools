@@ -89,6 +89,11 @@ async function writeChecked(root: string, rel: string, content: string): Promise
   await writeFile(full, content, "utf-8");
 }
 
+/** SA 內文引用到的 sa-images/ 檔名（含子路徑的取第一層檔名以外的不處理）。 */
+export function referencedSaImages(text: string): Set<string> {
+  return new Set([...text.matchAll(/\]\(sa-images\/([^)\s]+)\)/g)].map((m) => decodeURIComponent(m[1] ?? "")));
+}
+
 async function deliverSa(ctx: WorkItemContext, root: string, base: string, warnings: string[]): Promise<string[]> {
   const out: string[] = [];
   const text = await readFile(path.join(ctx.dir, TARGETS.sa.md), "utf-8");
@@ -96,7 +101,9 @@ async function deliverSa(ctx: WorkItemContext, root: string, base: string, warni
   const imagesDir = `${base}_images`;
   await writeChecked(root, `${base}.md`, text.split("](sa-images/").join(`](${encodeBase(imagesDir)}/`));
   out.push(`${DELIVERABLES_DIR}/${base}.md`);
+  const referenced = ctx.status.based_on ? referencedSaImages(text) : null; // 承接案：新版 SA 不再引用的舊圖不交付
   for (const name of (await readdir(path.join(ctx.dir, "sa-images")).catch(() => [])).sort()) {
+    if (referenced && !referenced.has(name)) continue;
     if (await copyPlain(path.join(ctx.dir, "sa-images", name), path.join(root, imagesDir, name))) out.push(`${DELIVERABLES_DIR}/${imagesDir}/${name}`);
   }
   const docx = path.join(ctx.dir, "01-sa.docx");
@@ -144,6 +151,7 @@ export async function handleDeliver(a: WorkItemArgs): Promise<ToolReply> {
   const target = a.target ?? "all";
   const targets: Target[] = target === "all" ? ["sa", "sd"] : [target];
   const ctx = await loadWorkItem(workItemId);
+  if (ctx.status.superseded_by) throw new WorkItemActionError(`「${ctx.id}」的規格已被 ${ctx.status.superseded_by} 取代（承接案最終驗收通過），請對 ${ctx.status.superseded_by} 輸出累積版。`);
   const { def } = await loadEffectiveDef(ctx.status);
   for (const t of targets) await assertDeliverable(ctx, def, TARGETS[t]);
   const title = ctx.status.name ?? path.basename(ctx.dir);
