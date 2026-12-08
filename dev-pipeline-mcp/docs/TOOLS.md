@@ -49,7 +49,7 @@
 - `basedOn` 填同專案的工作項目編號，建立時把來源的 `01-sa.md`、`03-sd.md`、`sa-images/`、`sa-mockup/`、`TableSchema/`、`flow.mmd`／`flow.png` 複製進新目錄；來源的 `02-db.sql`、`02-db.md`、`sa-notes.md` 以唯讀參考名（`02-db.inherited.sql`、`02-db.inherited.md`、`sa-notes.inherited.md`）放入；過程紀錄（impl／verify／test／evidence／status／索引）不複製。`status.based_on` 記錄承接來源、版次、承接當下各文件版本管控歷程列數與來源雜湊。
 - 版本管控歷程：承接來的列原樣保留，SA／SD 必須新增剛好一列（列數 ≤ 承接列數 + 1，且至少 + 1）；資料表結構文件與系統 ER 圖只准 + 1，沒動到的不用改。沒有 `basedOn` 時維持「同一工作項目只留一列」。
 - DB：新的 `02-db.sql` 只寫本次異動；來源建表腳本裡的資料表視為既有資料表，`TableSchema/` 維持累積全貌，系統 ER 圖「本次新增」只標新表。
-- 角色說明（mockup／SA／DB／SD）自動附「承接案」段落；`get` 回 `basedOn`（來源、版次、`mockupChanged`、SA／SD 章節差異 `changeSummary`）。審查員說明書附「承接案審查」段落（以 `changeSummary` 為審查重心、判斷是否破壞來源內容）。mockup 確認關卡維持人工，`mockupChanged` 只當提示。`deliver` 在承接案只輸出 SA 有引用的圖，新版不再引用的舊圖不交付。
+- 角色說明（mockup／SA／DB／SD）自動附「承接案」段落；`承接案的 `status.kind` 由系統寫成 `"change"`（不開放 `itemKind` 單獨給），`get` 回 `itemKind: "change"`與 `basedOn`（來源、版次、`mockupChanged`、與來源完全相同的檔案 `unchangedFromSource`、承接後 SA 不再引用的圖 `unreferencedImages`、SA／SD 章節差異 `changeSummary`，其中 `modifiedDetail` 含各修改章節新增／刪除的行數）。審查員說明書附「承接案審查」段落（以 `changeSummary` 為審查重心、判斷是否破壞來源內容）。mockup 確認關卡維持人工，`mockupChanged` 只當提示。`deliver` 在承接案只輸出 SA 有引用的圖，新版不再引用的舊圖不交付。
 - 來源未最終驗收會回 `basedOnWarnings`；來源已被承接並驗收的要改承接最新的；來源有進行中的承接案時擋下。不能搭配 `itemKind`。
 - 承接案最終驗收通過後，來源 `status.superseded_by` 指向新項目：`get` 顯示 `supersededBy`、索引提示、`deliver` 拒絕輸出來源（請改對新項目輸出累積版）。
 

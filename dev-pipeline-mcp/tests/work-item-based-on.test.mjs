@@ -41,6 +41,7 @@ test("承接建立：複製規格文件、不複製過程檔，02-db／sa-notes 
   for (const f of ["01-sa.md", "03-sd.md", "02-db.inherited.sql", "sa-notes.inherited.md", "TableSchema/t.md", "sa-images/a.png", "sa-mockup/index.html"]) assert.ok(await exists(path.join(dir, f)), f);
   for (const f of ["02-db.sql", "impl-be.md", "00-索引.md.bak"]) assert.equal(await exists(path.join(dir, f)), false, f);
   const s = await status(dir);
+  assert.equal(s.kind, "change");
   assert.equal(s.based_on.id, src.id);
   assert.equal(s.based_on.version, "0.1");
   assert.deepEqual(s.based_on.inherited_rows, { sa: 1, sd: 1, docs: { "TableSchema/t.md": 1 } });
@@ -141,4 +142,23 @@ test("審查員說明書：承接案附差異審查段落，一般項目逐字�
 test("deliver：承接案只交付 SA 有引用的圖（referencedSaImages）", async () => {
   const { referencedSaImages } = await import("../dist/work-item-actions/deliver.js");
   assert.deepEqual([...referencedSaImages("![a](sa-images/a.png)\n![b](sa-images/b%20x.png)\n![外](https://x/y.png)")].sort(), ["a.png", "b x.png"]);
+});
+
+test("get：類型 change、與來源完全相同的檔案、章節行數差異、承接後不再引用的圖", async () => {
+  const { lineDelta } = await import("../dist/work-item-actions/based-on-view.js");
+  assert.deepEqual(lineDelta("a\nb\nc\n", "a\nc\nd\ne\n"), { addedLines: 2, removedLines: 1 });
+  const src = await makeSource();
+  const created = await env.call(createArgs({ basedOn: src.id }));
+  const { workItemId: id, dir } = created.json;
+  const g0 = await env.call({ action: "get", workItemId: id });
+  assert.equal(g0.json.itemKind, "change");
+  assert.deepEqual(g0.json.basedOn.unchangedFromSource, ["01-sa.md", "03-sd.md", "TableSchema/t.md"]);
+  assert.equal(g0.json.basedOn.unreferencedImages, undefined, "a.png 在 SA 內仍被引用，b.png 不在來源目錄");
+  await writeFile(path.join(dir, "sa-images", "old.png"), "png");
+  await writeFile(path.join(dir, "01-sa.md"), VALID_SA.replace("會員輸入帳號密碼登入系統。", "會員輸入帳號密碼登入系統。\n另可用手機登入。"));
+  const g = await env.call({ action: "get", workItemId: id });
+  assert.deepEqual(g.json.basedOn.unchangedFromSource, ["03-sd.md", "TableSchema/t.md"]);
+  assert.deepEqual(g.json.basedOn.unreferencedImages, ["old.png"]);
+  assert.deepEqual(g.json.basedOn.changeSummary["01-sa.md"].modifiedDetail, [{ title: "功能目的", addedLines: 1, removedLines: 0 }]);
+  assert.equal((await env.call({ action: "get", workItemId: (await env.create()).id })).json.itemKind, undefined);
 });

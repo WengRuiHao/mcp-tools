@@ -58,6 +58,21 @@ export async function hashFiles(dir: string, files: readonly string[]): Promise<
   return h.digest("hex");
 }
 
+const sha256 = (buf: Buffer): string => createHash("sha256").update(buf).digest("hex");
+
+/** 承接時記錄、get 比對用的主要文件：SA、SD、流程圖來源、TableSchema 文件。 */
+export const isTrackedDoc = (rel: string): boolean => rel === "01-sa.md" || rel === "03-sd.md" || rel === "flow.mmd" || /^TableSchema\/[A-Za-z0-9_-]+\.md$/.test(rel);
+
+/** 目前目錄內各主要文件的雜湊（不存在的略過）。 */
+export async function trackedFileHashes(dir: string, rels: readonly string[]): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (const rel of rels.filter(isTrackedDoc)) {
+    const buf = await readFile(path.join(dir, rel)).catch(() => null);
+    if (buf) out[rel] = sha256(buf);
+  }
+  return out;
+}
+
 /** 目前 sa-mockup/ 的雜湊（承接時記一份，確認 mockup 時用來提示相較來源有無變更）。 */
 export async function mockupHash(dir: string): Promise<string> {
   const files = await listFilesRecursive(dir, "sa-mockup");
@@ -143,6 +158,7 @@ export async function copyFromSource(source: BasedOnSource, destDir: string): Pr
     copied_at: new Date().toISOString(),
     source_hash: await hashFiles(destDir, copied),
     mockup_hash: await mockupHash(destDir),
+    file_hashes: await trackedFileHashes(destDir, copied),
     inherited_rows: { ...(saRows !== null ? { sa: saRows } : {}), ...(sdRows !== null ? { sd: sdRows } : {}), ...(Object.keys(docs).length > 0 ? { docs } : {}) },
   };
 }

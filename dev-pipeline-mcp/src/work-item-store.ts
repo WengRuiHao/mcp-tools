@@ -107,7 +107,7 @@ function validateInput(input: CreateWorkItemInput): void {
   if (!SCOPES.includes(input.scope)) throw new Error(`scope 只接受 frontend／backend／both：${input.scope}`);
   if (typeof input.hasDb !== "boolean") throw new Error("hasDb 必須是布林值");
   if (input.highRisk !== undefined && typeof input.highRisk !== "boolean") throw new Error("highRisk 必須是布林值");
-  if (input.kind !== undefined && input.kind !== "postmortem" && input.kind !== "decommission") throw new Error(`itemKind 目前只支援 postmortem、decommission：${input.kind}`);
+  if (input.kind !== undefined && input.kind !== "postmortem" && input.kind !== "decommission" && input.kind !== "change") throw new Error(`itemKind 目前只支援 postmortem、decommission（change 由 basedOn 自動帶入）：${input.kind}`);
   if (input.kind === "decommission") {
     if (!input.decommissionModule?.trim()) throw new Error("itemKind=decommission 必須帶 module（要下線的模組名稱）");
     if (input.multiModule !== true) throw new Error(`下線類型要適用多模組機制：${MULTI_MODULE_OFF_MESSAGE.replace("不能宣告 modules", "不能建立下線工作項目")}`);
@@ -162,6 +162,7 @@ export async function createWorkItem(input: CreateWorkItemInput): Promise<Create
       has_db: input.hasDb,
       ...(input.highRisk === true ? { high_risk: true } : {}),
       ...(input.kind === "postmortem" && input.rootCauseLayer ? { kind: "postmortem" as const, root_cause_layer: input.rootCauseLayer } : {}),
+      ...(input.kind === "change" ? { kind: "change" as const } : {}),
       ...(input.kind === "decommission" && input.decommissionModule ? { kind: "decommission" as const, decommission_module: input.decommissionModule.trim() } : {}),
       ...(modules.length > 0 ? { modules } : {}),
       ...(input.dependsOn && input.dependsOn.length > 0 ? { depends_on: input.dependsOn } : {}),

@@ -97,6 +97,8 @@ export interface BasedOnRecord {
   copied_at: string;
   source_hash: string;
   mockup_hash: string;
+  /** 承接當下主要文件（01-sa.md、03-sd.md、flow.mmd、TableSchema/*.md）各自的 SHA-256；get 用來標出「與來源完全相同」的檔案。舊紀錄沒有這個欄位。 */
+  file_hashes?: Record<string, string>;
   inherited_rows: { sa?: number; sd?: number; docs?: Record<string, number> };
 }
 
@@ -111,8 +113,8 @@ export interface TicketStatus {
   has_db?: boolean;
   /** 高併發／高風險需求（SA 確認後鎖定）；只在 true 時才寫入，簡單需求的狀態檔不會多這個 key，同樣刻意不放進 NEW_STATUS。 */
   high_risk?: boolean;
-  /** 工作項目類型：只有事後檢討（postmortem）、模組下線（decommission）才有這個 key；一般需求沒有。 */
-  kind?: "postmortem" | "decommission";
+  /** 工作項目類型：事後檢討（postmortem）、模組下線（decommission）、變更需求（change，create 帶 basedOn 時由系統寫入）才有這個 key；一般需求沒有。 */
+  kind?: "postmortem" | "decommission" | "change";
   /** 下線類型要下線的模組；只有 kind 為 decommission 才有。 */
   decommission_module?: string;
   /** 事後檢討的根因層（需求／設計／模組邊界／系統）；只有 kind 為 postmortem 才有。 */

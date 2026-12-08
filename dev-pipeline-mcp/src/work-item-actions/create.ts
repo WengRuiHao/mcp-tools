@@ -31,7 +31,7 @@ export async function handleCreate(a: WorkItemArgs): Promise<ToolReply> {
       ...f,
       workflow: "spec-first",
       ...(a.highRisk !== undefined ? { highRisk: a.highRisk } : {}),
-      ...(a.itemKind !== undefined ? { kind: a.itemKind } : {}),
+      ...(a.itemKind !== undefined ? { kind: a.itemKind } : basedOn ? { kind: "change" } : {}),
       ...(a.rootCauseLayer !== undefined ? { rootCauseLayer: a.rootCauseLayer } : {}),
       ...(a.module !== undefined ? { decommissionModule: a.module } : {}),
       ...(a.modules !== undefined || dependsOn !== undefined || a.itemKind === "decommission" ? { multiModule } : {}),

@@ -43,6 +43,7 @@ export async function handleGet(a: WorkItemArgs): Promise<ToolReply> {
     revisionUnit: (await registeredRevisionUnit(s.project_dir)) ?? "",
     ...(s.high_risk === true ? { highRisk: true } : {}),
     ...postmortemFields(s.kind === "postmortem" ? s.root_cause_layer : undefined),
+    ...(s.kind === "change" ? { itemKind: "change" } : {}),
     styleSource: s.style_source ?? null,
     styleSourceLocked: isStyleSourceLocked(s),
     techSource: s.tech_source ?? null,
