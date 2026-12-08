@@ -3,7 +3,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { isPng } from "./er-docs-check.js";
-import { headingMatches } from "./heading-match.js";
+import { headingMatches, stripHeadingNumber } from "./heading-match.js";
 import { SD_INTERNAL_TERMS } from "./internal-files.js";
 import { parseTable } from "./md-table.js";
 import { extractSection } from "./reuse-record-check.js";
@@ -14,15 +14,18 @@ import { checkInputDbColumns, checkReuseExistingRows } from "./sd-reuse-check.js
 import { TABLE_SCHEMA_DIR } from "./table-schema-check.js";
 import { hasTableSection } from "./table-schema-doc.js";
 import { checkVersionHistory } from "./version-history-check.js";
+import { checkVersionRowRules, type VersionRowContext } from "./version-row-check.js";
 
 export const SD_FILE_NAME = "03-sd.md";
 export const SD_BASIC_ITEMS: readonly string[] = ["程式代號", "程式名稱", "使用技術", "系統分析者", "上層程式名稱", "程式設計者", "程式類別", "審查者"];
-/** 規格說明底下的四節（依序）與各表的固定表頭。 */
-export const SD_SPEC_SECTIONS: readonly { name: string; header: readonly string[] }[] = [
+/** 共用回應與錯誤碼的舊六欄表頭（向下相容，仍視為合格；新寫法只有 HTTP、code、message 三欄）。 */
+export const SD_RESPONSE_LEGACY_HEADER: readonly string[] = ["HTTP", "code", "message", "說明", "檢核位置", "前端提示位置"];
+/** 規格說明底下的四節（依序）與各表的固定表頭（altHeaders＝仍接受的舊表頭）。 */
+export const SD_SPEC_SECTIONS: readonly { name: string; header: readonly string[]; altHeaders?: readonly (readonly string[])[] }[] = [
   { name: "使用資料表", header: ["Table", "功能", "說明", "結構文件"] },
   { name: "前端功能與API對應表", header: ["前端功能", "觸發時機", "呼叫的 API", "成功時", "失敗時", "前端位置"] },
   { name: "共用方法清單", header: ["共用方法", "位置", "類型", "被誰使用", "說明"] },
-  { name: "共用回應與錯誤碼", header: ["HTTP", "code", "message", "說明", "檢核位置", "前端提示位置"] },
+  { name: "共用回應與錯誤碼", header: ["HTTP", "code", "message"], altHeaders: [SD_RESPONSE_LEGACY_HEADER] },
 ];
 /** 共用方法清單的類型，對應 impl 重用檢查紀錄（reuse-record-check 的 REUSE_DECISIONS）可填的決定。 */
 export const SD_TYPE_DECISIONS: Readonly<Record<string, readonly string[]>> = {
@@ -34,6 +37,8 @@ const REASON_REQUIRED_TYPES: readonly string[] = ["新建共用", "新建專用"
 const TOP_SECTIONS: readonly string[] = ["版本管控歷程", "目錄", "規格說明", "流程圖", "API說明"];
 /** 舊版面（legacy）的 SD 沒有「流程圖」章節。 */
 const LEGACY_TOP_SECTIONS: readonly string[] = TOP_SECTIONS.filter((n) => n !== "流程圖");
+/** 其他檢查（高風險、並發、敏感資料、能力依賴等）要求寫在 SD 的章節，不算「系統層說明」，頂層允許出現（用字串避免與各檢查模組互相引用）。 */
+const SYSTEM_REQUIRED_TOP_SECTIONS: readonly string[] = ["上線與回滾", "失敗模式", "資源上限", "日誌事件", "稽核事件", "並發與容量設計", "敏感資料處理", "依賴能力", "回滾演練", "API 落地清單", "重用與共用設計", "跨模組情境", "跨模組呼叫"];
 export const FLOW_IMAGE_FILE = "flow.png";
 export const FLOW_SOURCE_FILE = "flow.mmd";
 const FLOW_STALE_TOLERANCE_MS = 1000;
@@ -83,7 +88,58 @@ function checkTopOrder(text: string, legacy: boolean): string[] {
   }
   const toc = extractSection(text, "目錄");
   if (toc !== null && toc.trim() === "") out.push(`${SD_FILE_NAME}「目錄」是空的`);
+  else if (toc !== null && !legacy) out.push(...checkTocLinks(text, toc));
+  if (!legacy) out.push(...checkExtraTopSections(heads));
   return out;
+}
+
+/** 錨點／標題的寬鬆比對鍵：解碼、轉小寫，只留文字與數字（中日韓文字視為文字），空白、標點、半形點、括號一律忽略。 */
+export function anchorKey(s: string): string {
+  let t = s.trim();
+  try {
+    t = decodeURIComponent(t);
+  } catch {
+    // 保留原字串
+  }
+  return t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+const TOC_ANCHOR_RE = /\[[^\]]*\]\(\s*#([^)\s]*)\s*\)/g;
+
+/** 目錄每個項目都要是 `[文字](#錨點)` 連結，且錨點對得到文件內的標題（含編號與不含編號的標題文字都算，GFM 重複標題的 -1 後綴也容忍）。 */
+function checkTocLinks(text: string, toc: string): string[] {
+  const keys = new Set<string>();
+  for (const h of listHeadings(text)) {
+    keys.add(anchorKey(h.title));
+    keys.add(anchorKey(stripHeadingNumber(h.title)));
+  }
+  const out: string[] = [];
+  for (const raw of toc.split(/\r\n|\r|\n/)) {
+    const line = raw.trim();
+    if (line === "") continue;
+    const label = shorten(line.replace(/^[-*+]\s+/, "").replace(/^\d+[.)]\s+/, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1"));
+    const anchors = [...line.matchAll(TOC_ANCHOR_RE)].map((m) => m[1]);
+    if (anchors.length === 0) {
+      out.push(`${SD_FILE_NAME}「目錄」的項目「${label}」沒有連結，每個項目都要寫成 [標題](#錨點)，例如 [規格說明](#規格說明)、[1. 使用資料表](#1-使用資料表)`);
+      continue;
+    }
+    for (const a of anchors) {
+      const k = anchorKey(a);
+      const base = k.replace(/\d+$/, "");
+      if (k === "" || !(keys.has(k) || (base !== "" && base !== k && keys.has(base) && /-\d+$/.test(a)))) {
+        out.push(`${SD_FILE_NAME}「目錄」項目「${label}」的連結 #${a} 找不到對應的標題（錨點要與文件內標題文字一致，中文直接用標題文字，小節編號寫成 #1-使用資料表）`);
+      }
+    }
+  }
+  return out;
+}
+
+/** 頂層（##）只允許固定五個章節；系統層說明改放專案層文件 system-design.md。 */
+function checkExtraTopSections(heads: { title: string }[]): string[] {
+  const allowed = [...TOP_SECTIONS, ...SYSTEM_REQUIRED_TOP_SECTIONS];
+  return heads
+    .filter((h) => !allowed.some((n) => headingMatches(noSpace(h.title), noSpace(n))))
+    .map((h) => `${SD_FILE_NAME} 出現不允許的頂層章節「## ${h.title}」：頂層只能有 ${TOP_SECTIONS.join("、")}（另可有高風險等檢查要求的章節：${SYSTEM_REQUIRED_TOP_SECTIONS.join("、")}）。系統層說明（新服務／模組設計、建置與閘道設定、部署與金鑰檔、初始化 SQL、測試策略、風險與限制）不要寫在 SD，請寫到專案層文件 system-design.md（work_item action=project_doc_write filename=system-design.md section="<功能或服務名稱>"），SD 內最多用一句話加連結指向它`);
 }
 
 /** 規格說明底下四節的內容（依 SD_SPEC_SECTIONS 順序）；缺的節回 null，並回報缺節與順序問題。 */
@@ -107,15 +163,15 @@ function specSections(text: string, out: string[]): (string | null)[] {
   });
 }
 
-function sectionTable(body: string, idx: number, out: string[], allowEmpty: boolean): string[][] | null {
-  const { name, header } = SD_SPEC_SECTIONS[idx];
+function sectionTable(body: string, idx: number, out: string[], allowEmpty: boolean): { rows: string[][]; cols: number } | null {
+  const { name, header, altHeaders } = SD_SPEC_SECTIONS[idx];
   const table = parseTable(body);
-  if (table === null || !sameHeader(table.header, header)) {
+  if (table === null || ![header, ...(altHeaders ?? [])].some((h) => sameHeader(table.header, h))) {
     out.push(`${SD_FILE_NAME}「${name}」必須是表格，表頭固定為：${header.join("｜")}（範例：| ${header.join(" | ")} |）；可用 work_item action=template template=sd 取範本`);
     return null;
   }
   if (table.rows.length === 0 && !allowEmpty) out.push(`${SD_FILE_NAME}「${name}」至少要有一列`);
-  return table.rows;
+  return { rows: table.rows, cols: table.header.length };
 }
 
 export function hasTableSchemas(dir: string): boolean {
@@ -160,13 +216,34 @@ function checkCommon(rows: string[][], out: string[]): Set<string> {
   return known;
 }
 
-function checkResponses(rows: string[][], out: string[]): void {
+/** cols＝表頭欄數：三欄是標準寫法；六欄（舊寫法）才逐列檢查「檢核位置」「前端提示位置」。 */
+function checkResponses(rows: string[][], cols: number, out: string[]): void {
   rows.forEach((r, i) => {
     const w = `${SD_FILE_NAME}「共用回應與錯誤碼」第 ${i + 1} 列`;
     if (!/^\d{3}$/.test(clean(r[0] ?? ""))) out.push(`${w}的 HTTP 要是三位數字`);
     if (!clean(r[1] ?? "") || !clean(r[2] ?? "")) out.push(`${w}的 code 與 message 都要填`);
+    if (cols < SD_RESPONSE_LEGACY_HEADER.length) return;
     if (!clean(r[4] ?? "")) out.push(`${w}的「檢核位置」沒有填（前端即時檢核或僅後端）`);
     if (!clean(r[5] ?? "")) out.push(`${w}的「前端提示位置」沒有填`);
+  });
+}
+
+/** 共用回應與錯誤碼被空行切成多段：第二段起沒有表頭的表格列，markdown 閱讀器會把它們擠成一行亂碼。 */
+function checkResponseTableSplit(body: string, out: string[]): void {
+  let block: string[] = [];
+  const blocks: string[][] = [];
+  eachLine(body, (line) => {
+    if (line.trim().startsWith("|")) block.push(line);
+    else if (block.length > 0) {
+      blocks.push(block);
+      block = [];
+    }
+  });
+  if (block.length > 0) blocks.push(block);
+  blocks.slice(1).forEach((b) => {
+    if (parseTable(b.join("\n")) === null) {
+      out.push(`${SD_FILE_NAME}「共用回應與錯誤碼」的表格被空行切斷：「${shorten(b[0])}」等 ${b.length} 列沒有表頭（markdown 閱讀器會把它們擠成一行亂碼）。整張表要連續不空行，所有列接在同一個表頭底下；下游服務內部錯誤碼等系統層內容不屬於這張表`);
+    }
   });
 }
 
@@ -181,15 +258,13 @@ function checkWording(text: string): string[] {
   return out;
 }
 
-/** 「## 流程圖」：只放 flow.png 的圖片引用加文字說明（不放 mermaid）；帶 workItemDir 時 flow.png 要存在、是有效 PNG，且不比來源 flow.mmd 舊。舊版面（legacy）沒有此章節時略過。 */
+/** 「## 流程圖」：只要求 flow.png 的圖片引用（不放 mermaid），圖片之外的文字說明允許但不強制；帶 workItemDir 時 flow.png 要存在、是有效 PNG，且不比來源 flow.mmd 舊。舊版面（legacy）沒有此章節時略過。 */
 function checkFlowSection(text: string, workItemDir: string | undefined, legacy: boolean): string[] {
   const body = extractSection(text, "流程圖");
   if (body === null) return [];
   const out: string[] = [];
   const refs = [...body.matchAll(IMAGE_RE)].map((m) => m[1].replace(/^\.\//, ""));
   if (!refs.includes(FLOW_IMAGE_FILE)) out.push(`${SD_FILE_NAME}「流程圖」要用圖片引用轉出的流程圖：![流程圖](${FLOW_IMAGE_FILE})`);
-  const prose = body.split(/\r\n|\r|\n/).filter((l) => l.trim() !== "" && !/^\s*!\[/.test(l) && !/^\s*```/.test(l));
-  if (prose.length === 0) out.push(`${SD_FILE_NAME}「流程圖」圖片之外要有一段文字說明這張圖的主要流程與分支`);
   if (workItemDir !== undefined && refs.includes(FLOW_IMAGE_FILE)) {
     const png = path.join(workItemDir, FLOW_IMAGE_FILE);
     const src = path.join(workItemDir, FLOW_SOURCE_FILE);
@@ -199,17 +274,36 @@ function checkFlowSection(text: string, workItemDir: string | undefined, legacy:
   return legacy && out.length === 0 ? [] : out;
 }
 
+/** 前端功能與 API 對應表「成功時」「失敗時」每格字數上限（空白與「—」不受限）。 */
+export const MAX_FRONTEND_RESULT_CHARS = 60;
+const FRONTEND_RESULT_COLUMNS: readonly [number, string][] = [[3, "成功時"], [4, "失敗時"]];
+
+/** 「成功時」「失敗時」要一句話、結果導向：只寫前端拿到結果後做什麼，畫面細節由 SA 與 API 說明承載。 */
+export function checkFrontendResultBrevity(rows: readonly (readonly string[])[]): string[] {
+  const out: string[] = [];
+  rows.forEach((row, i) => {
+    for (const [col, name] of FRONTEND_RESULT_COLUMNS) {
+      const len = [...(row[col] ?? "").replace(/[`*_]/g, "").trim()].length;
+      if (len > MAX_FRONTEND_RESULT_CHARS) out.push(`${SD_FILE_NAME}「前端功能與 API 對應表」第 ${i + 1} 列「${name}」共 ${len} 字，超過 ${MAX_FRONTEND_RESULT_CHARS} 字上限：請寫成一句話、結果導向（前端拿到結果後做什麼），畫面細節由 SA 與 API 說明承載`);
+    }
+  });
+  return out;
+}
+
 /** 檢查 03-sd.md 全文是否符合 SD 新標準；workItemDir 有帶才檢查 TableSchema 檔案與流程圖圖片是否存在。legacy＝舊版面工作項目（沒有「流程圖」章節也接受）。 */
-export function checkSdStructure(text: string, workItemDir?: string, projectDir?: string | null, opts: { legacy?: boolean } = {}): string[] {
+export function checkSdStructure(text: string, workItemDir?: string, projectDir?: string | null, opts: { legacy?: boolean; versionRow?: VersionRowContext } = {}): string[] {
   const legacy = opts.legacy === true;
-  const out = [...checkBasicInfo(text), ...checkVersionHistory(text, SD_FILE_NAME), ...checkTopOrder(text, legacy), ...checkFlowSection(text, workItemDir, legacy)];
+  const out = [...checkBasicInfo(text), ...checkVersionHistory(text, SD_FILE_NAME), ...checkVersionRowRules(text, SD_FILE_NAME, opts.versionRow),...checkTopOrder(text, legacy), ...checkFlowSection(text, workItemDir, legacy)];
   const secs = specSections(text, out);
   // 沒有動資料庫的工作項目（TableSchema/ 內沒有任何結構文件）：使用資料表可以沒有資料列，表頭仍要在
   const noDb = workItemDir !== undefined && !hasTableSchemas(workItemDir);
-  const rows = secs.map((b, i) => (b === null ? null : sectionTable(b, i, out, i === 0 && noDb)));
+  const tables = secs.map((b, i) => (b === null ? null : sectionTable(b, i, out, i === 0 && noDb)));
+  const rows = tables.map((t) => t?.rows ?? null);
   if (rows[0]) checkTables(rows[0], workItemDir, out);
+  if (rows[1] && !legacy) out.push(...checkFrontendResultBrevity(rows[1]));
   const known = rows[2] ? checkCommon(rows[2], out) : new Set<string>();
-  if (rows[3]) checkResponses(rows[3], out);
+  if (tables[3]) checkResponses(tables[3].rows, tables[3].cols, out);
+  if (secs[3] !== null) checkResponseTableSplit(secs[3], out);
   const apis = parseSdApis(text);
   if (apis) out.push(...checkSdApis(apis, known, SD_FILE_NAME));
   // 事實核對（重用既有的檔案與方法、INPUT 對應 DB 欄位）需要專案目錄；沒有就略過

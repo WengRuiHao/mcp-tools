@@ -10,6 +10,7 @@ import { isLegacyLayout, loadEffectiveDef, loadWorkItem } from "./context.js";
 import { convertSaToDocx } from "../export/sa-docx.js";
 import { listLogicalRelations } from "../workflow/table-schema-check.js";
 import { checkDeliverables } from "./deliverables.js";
+import { versionContextFor } from "./version-context.js";
 import { hashRoleOutputs, recheckChangedRoles } from "./deliverable-hash.js";
 import { checkDuplicatesOnDone } from "./dup-check.js";
 import { refreshIndexDoc } from "./index-doc.js";
@@ -73,7 +74,7 @@ export async function handleDone(a: WorkItemArgs): Promise<ToolReply> {
   const ctx = await loadWorkItem(workItemId);
   const { def, overrideApplied } = await loadEffectiveDef(ctx.status);
   assertAvailable(ctx.status, def, overrideApplied, roleId);
-  const basic = await checkDeliverables(ctx.dir, roleId, def, { techSource: ctx.status.tech_source, highRisk: ctx.status.high_risk === true, modules: ctx.status.modules, projectDir: ctx.status.project_dir, baseline: ctx.status.baseline, kind: ctx.status.kind, selectedStyle: effectiveSelectedStyle(ctx.status), legacy: isLegacyLayout(ctx.status) });
+  const basic = await checkDeliverables(ctx.dir, roleId, def, { techSource: ctx.status.tech_source, highRisk: ctx.status.high_risk === true, modules: ctx.status.modules, projectDir: ctx.status.project_dir, baseline: ctx.status.baseline, kind: ctx.status.kind, selectedStyle: effectiveSelectedStyle(ctx.status), legacy: isLegacyLayout(ctx.status), ...(await versionContextFor(ctx.status)) });
   const archProblems = basic.length === 0 ? await architectureDecisionProblems(ctx.status.project_dir, ctx.id, roleId, ctx.dir) : [];
   const problems = basic.length > 0 ? basic : archProblems.length > 0 ? archProblems : await checkDuplicatesOnDone(ctx.dir, ctx.status.project_dir, roleId, def);
   if (problems.length > 0) throw new WorkItemActionError(`交件檢查未通過，角色「${roleId}」未標記完成：${problems.join("；")}`, { problems });

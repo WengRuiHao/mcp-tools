@@ -1,4 +1,7 @@
 import { createWorkItem } from "../work-item-store.js";
+import { SETUP_REVISION_UNIT } from "../overview-prompts.js";
+import { resolveRevisionUnit } from "../revision-unit-store.js";
+import { textResult } from "../shared.js";
 import { WorkItemActionError, errorMessage, need, okReply, type ToolReply } from "./common.js";
 import { multiModuleFieldsFor, prepareDependsOn } from "../work-item-modules.js";
 import { loadProjectFlowOverride } from "../workflow/load.js";
@@ -10,6 +13,10 @@ import { buildView, nextBlock } from "./view.js";
 
 export async function handleCreate(a: WorkItemArgs): Promise<ToolReply> {
   const f = need("create", a, ["projectDir", "title", "requirement", "baseline", "scope", "hasDb"]);
+  const unit = await resolveRevisionUnit(f.projectDir).catch(() => null);
+  if (unit?.asked !== true) {
+    return textResult({ success: false, needsInput: true, message: "這套系統還沒登記過 SA／SD 的修訂單位，尚未建立工作項目。", projectDir: f.projectDir, instructions: SETUP_REVISION_UNIT });
+  }
   let created;
   try {
     const guides = await loadProjectFlowOverride(f.projectDir).catch((e) => {
@@ -36,7 +43,7 @@ export async function handleCreate(a: WorkItemArgs): Promise<ToolReply> {
   } catch (e) {
     throw new WorkItemActionError(`建立工作項目失敗：${errorMessage(e)}`);
   }
-  const base = { workItemId: created.id, dir: created.dir, baseline: f.baseline, scope: f.scope, hasDb: f.hasDb, ...(a.highRisk === true ? { highRisk: true } : {}), ...postmortemFields(a.itemKind === "postmortem" ? a.rootCauseLayer : undefined), ...(a.itemKind === "decommission" ? { kind: "decommission", decommissionModule: a.module?.trim(), decommissionHint: "下線類型：SA 要寫「## 下線範圍與理由」與「## 資料處理」（移交給某模組，或封存後刪除並寫備份方式）；用 decommission_check 看影響清單，仍有依賴方會擋住 SD 確認；SD 確認要負責人本人確認（by=human、reason 原話、confirmedOwner）；最終驗收後模組在地圖自動標為已下線" } : {}), styleSource: created.styleSource, techSource: created.techSource };
+  const base = { workItemId: created.id, dir: created.dir, baseline: f.baseline, scope: f.scope, hasDb: f.hasDb, revisionUnit: unit.value, ...(a.highRisk === true ? { highRisk: true } : {}), ...postmortemFields(a.itemKind === "postmortem" ? a.rootCauseLayer : undefined), ...(a.itemKind === "decommission" ? { kind: "decommission", decommissionModule: a.module?.trim(), decommissionHint: "下線類型：SA 要寫「## 下線範圍與理由」與「## 資料處理」（移交給某模組，或封存後刪除並寫備份方式）；用 decommission_check 看影響清單，仍有依賴方會擋住 SD 確認；SD 確認要負責人本人確認（by=human、reason 原話、confirmedOwner）；最終驗收後模組在地圖自動標為已下線" } : {}), styleSource: created.styleSource, techSource: created.techSource };
   try {
     const ctx = await loadWorkItem(created.id);
     const v = await buildView(ctx);

@@ -27,6 +27,8 @@ c. 只要 SA 有真實的 SVN 路徑（\`saRoot\` 不是 N/A 占位），或 \`s
 export const SETUP_GIT_ROOTS = `問使用者「前端/後端原始碼各自的 git 版控根目錄在哪裡」——不要假設 \`projectDir\` 本身就是 git repo，很多專案前後端是分開的兩個 repo（例如 \`backend/\` 後端、\`frontend/\` 前端各自有自己的 \`.git\`），也有少數專案前後端在同一個 repo 裡（分開的 repo 分別提供，共用同一個就提供一個）。依使用者回答呼叫 \`project_config({ kind: "git_roots", action: "register", projectDir, gitRoots: [{ label, path }, ...] })\` 登記（\`label\` 例如「後端」「前端」「共用」，\`path\` 是絕對路徑），之後同一個 \`projectDir\` 不會再問。
 這一步無法被繞過：\`run_project_shell\` 只要偵測到指令裡有呼叫 \`git\`，會先驗證這個專案有沒有登記過 git 根目錄、以及指令實際解析到的 repo root（\`git rev-parse --show-toplevel\`）跟登記的根目錄對不對得起來，對不起來（例如某個子目錄底下根本沒有自己的 \`.git\`，git 往上找到不相干的 repo，甚至整個磁碟機根目錄）會直接拒絕執行，避免在沒有真正獨立 git 版控的目錄裡誤跑 \`git add\`/\`git commit\`。`;
 
+export const SETUP_REVISION_UNIT = `向使用者詢問一次「這套系統的修訂單位」（SA／SD 版本管控歷程「修訂單位」欄要填的名稱，例如公司或團隊名稱；可以留空），不要自己猜或自己取名。依使用者回答呼叫 \`project_config({ kind: "revision_unit", action: "register", projectDir, value })\` 登記（使用者說留空就帶 \`value: ""\`，空字串合法，一樣算已詢問），之後同一套系統（同一個 \`projectDir\`）不會再問，所有 SA／SD 沿用同一個值。`;
+
 const OVERVIEW_SETUP = `# 第一次設定的問答流程
 
 以下流程只在對應的 \`project_config({ kind, action: "resolve" })\` 回 \`found: false\` 時才需要；回傳裡的 \`instructions\` 欄位內容與這裡相同。

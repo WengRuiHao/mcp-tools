@@ -1,5 +1,6 @@
 import { buildWhenContext, isSaConfirmed } from "../work-item-store.js";
 import { listProjectDocs } from "../project-docs-store.js";
+import { registeredRevisionUnit } from "../revision-unit-store.js";
 import { multiModuleFieldsFor, tableOverlapField } from "../work-item-modules.js";
 import { capacityWarningsField } from "./capacity-warnings.js";
 import { postmortemFields } from "./postmortem-fields.js";
@@ -38,6 +39,7 @@ export async function handleGet(a: WorkItemArgs): Promise<ToolReply> {
     baseline: s.baseline,
     scope: s.scope,
     hasDb: s.has_db,
+    revisionUnit: (await registeredRevisionUnit(s.project_dir)) ?? "",
     ...(s.high_risk === true ? { highRisk: true } : {}),
     ...postmortemFields(s.kind === "postmortem" ? s.root_cause_layer : undefined),
     styleSource: s.style_source ?? null,

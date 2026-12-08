@@ -13,9 +13,10 @@ import { snapshotIfChanged } from "./rule-history.js";
 export const PROJECT_DOCS_DIR = ".dev-pipeline/project-docs";
 export const MAX_PROJECT_DOC_BYTES = 512 * 1024;
 
-/** 白名單：架構決策書、系統 BPMN、權限碼登記表、授權決策、模組地圖、遷移腳本編號登記表、專案層變更紀錄。 */
+/** 白名單：架構決策書、系統設計說明（system-design.md：系統層說明，每個功能或服務一個「## 標題」段落）、系統 BPMN、權限碼登記表、授權決策、模組地圖、遷移腳本編號登記表、專案層變更紀錄等。 */
 export const PROJECT_DOC_NAMES: readonly string[] = Object.freeze([
   "architecture-decisions.md",
+  "system-design.md",
   "system-bpmn.bpmn",
   "permission-codes.md",
   "authorization-decisions.md",

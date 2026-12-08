@@ -39,7 +39,7 @@ test("legacy：內嵌 mermaid 的資料表文件、沒有「流程圖」章節�
   assert.equal(db.isError, false, db.text);
   await agentConfirm(id, "db-flow-confirm");
   await fulfil(dir, "sd-analyst");
-  const noFlowSection = VALID_SD.replace(/## 流程圖[\s\S]*?(?=## API 說明)/, "").replace("二、流程圖\n三、API 說明", "二、API 說明");
+  const noFlowSection = VALID_SD.replace(/## 流程圖[\s\S]*?(?=## API 說明)/, "").replace("- [流程圖](#流程圖)\n", "");
   writeFileSync(path.join(dir, "03-sd.md"), noFlowSection);
   const sd = await done(id, "sd-analyst");
   assert.equal(sd.isError, false, sd.text);
@@ -82,7 +82,7 @@ test("新工作項目（快照不含 flow-analyst）一律嚴格新格式：資�
   assert.equal((await done(id, "db-designer")).isError, false);
   await agentConfirm(id, "db-flow-confirm");
   await fulfil(dir, "sd-analyst");
-  writeFileSync(path.join(dir, "03-sd.md"), VALID_SD.replace(/## 流程圖[\s\S]*?(?=## API 說明)/, "").replace("二、流程圖\n三、API 說明", "二、API 說明"));
+  writeFileSync(path.join(dir, "03-sd.md"), VALID_SD.replace(/## 流程圖[\s\S]*?(?=## API 說明)/, "").replace("- [流程圖](#流程圖)\n", ""));
   const sd = await done(id, "sd-analyst");
   assert.equal(sd.isError, true);
   assert.ok(sd.json.problems.some((p) => p.includes("流程圖")));

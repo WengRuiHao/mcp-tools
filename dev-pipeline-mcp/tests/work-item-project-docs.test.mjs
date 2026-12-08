@@ -183,6 +183,27 @@ test("歷史例外：白名單含 legacy-exceptions.md；寫入缺到期日回 l
   assert.match(got.legacyExceptionWarnings[0], /舊例外.*逾期.*2020-01-01/);
 });
 
+test("system-design.md：在白名單內，可段落式讀寫（每個功能或服務一個段落），不套用其他文件的內容檢查", async () => {
+  const { PROJECT_DOC_NAMES } = await import("../dist/project-docs-store.js");
+  assert.ok(PROJECT_DOC_NAMES.includes("system-design.md"));
+  const c = await create();
+  const list = await env.call({ action: "project_doc_read", workItemId: c.workItemId });
+  assert.ok(list.json.allowedNames.includes("system-design.md"));
+  const wr = (section, content, expectedSectionSha256) => env.call({ action: "project_doc_write", workItemId: c.workItemId, filename: "system-design.md", section, content, ...(expectedSectionSha256 ? { expectedSectionSha256 } : {}) });
+  const a = await wr("訂單匯出服務", "## 訂單匯出服務\n- 新服務設計與部署：單機。\n- 初始化 SQL：建立匯出紀錄表。\n- 測試策略：以單元測試為主。");
+  assert.equal(a.isError, false, JSON.stringify(a.json));
+  const b = await wr("會員服務", "## 會員服務\n- 風險與限制：無。");
+  assert.equal(b.isError, false, JSON.stringify(b.json));
+  const read = await env.call({ action: "project_doc_read", workItemId: c.workItemId, filename: "system-design.md", section: "訂單匯出服務" });
+  assert.match(read.json.content, /初始化 SQL/);
+  const stale = await wr("訂單匯出服務", "## 訂單匯出服務\n- 改寫", "0".repeat(64));
+  assert.equal(stale.isError, true);
+  assert.equal(stale.json.conflict, true);
+  const ok = await wr("訂單匯出服務", "## 訂單匯出服務\n- 改寫", read.json.sectionSha256);
+  assert.equal(ok.isError, false, JSON.stringify(ok.json));
+  assert.equal(await readFile(path.join(env.projectDir, ".dev-pipeline", "project-docs", "system-design.md"), "utf-8").then((t) => t.includes("## 會員服務")), true, "其他段落不受影響");
+});
+
 test("段落式寫入：兩個功能改不同模組不衝突；同一段衝突被擋；既有段落要帶段落雜湊；其他段落不受影響", async () => {
   const c = await create();
   const map = "# 模組地圖\n\n## 模組：會員\n- 負責人：小王\n\n## 模組：訂單\n- 負責人：小李\n";

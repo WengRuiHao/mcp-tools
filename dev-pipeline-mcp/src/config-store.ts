@@ -36,6 +36,11 @@ export function getGitRootsConfigFile(): string {
   return path.join(getDataDir(), "git-roots-config.json");
 }
 
+/** Per-projectDir 修訂單位（SA／SD 版本管控歷程的「修訂單位」欄）：值（可為空字串）與是否已詢問過使用者。 */
+export function getRevisionUnitConfigFile(): string {
+  return path.join(getDataDir(), "revision-unit-config.json");
+}
+
 /** Per-projectDir registry of SVN working copies (label/workCopyPath/connectionId) that PENDING_HUMAN_ACTIONS.html's SVN buttons operate on. */
 export function getSvnWorkCopiesConfigFile(): string {
   return path.join(getDataDir(), "svn-workcopies-config.json");

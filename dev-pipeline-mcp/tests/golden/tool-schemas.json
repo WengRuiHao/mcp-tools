@@ -860,8 +860,8 @@
   "paramCount": 2
  },
  "project_config": {
-  "descriptionLength": 869,
-  "descriptionSha256": "6af5f5f735c835bae7db7702c2e68927eaa2f378caf60112396778dc49e47598",
+  "descriptionLength": 1012,
+  "descriptionSha256": "855335fc6be807885f7fc541b67db1a06b7445362b041b20b7a4cb870480d485",
   "inputSchema": {
    "$schema": "http://json-schema.org/draft-07/schema#",
    "additionalProperties": false,
@@ -915,7 +915,8 @@
       "test_capability",
       "git_roots",
       "svn_workcopies",
-      "flow"
+      "flow",
+      "revision_unit"
      ],
      "type": "string"
     },
@@ -943,8 +944,8 @@
      ]
     },
     "projectDir": {
-     "descriptionLength": 55,
-     "descriptionSha256": "b2bfc93770468e8afa18bbfa9e476bdf74c94e60bdbaacf3d017ce27dd98e07f",
+     "descriptionLength": 69,
+     "descriptionSha256": "0095daeb86f7263ce1fbdbe7e27af7d5a39b94203a8e51705f11df040262e735",
      "type": "string"
     },
     "projectGid": {
@@ -1013,6 +1014,11 @@
       "null"
      ]
     },
+    "value": {
+     "descriptionLength": 38,
+     "descriptionSha256": "af4ec59c9b779b2b2f464f769b5d3bdb5f9d37c89344bcea2b60b8d1b6cfef82",
+     "type": "string"
+    },
     "workCopies": {
      "descriptionLength": 66,
      "descriptionSha256": "827f6a8dc3357065e3c7522c0c68e715f6f8842ba0f15012fc5140f0b6e03500",
@@ -1050,7 +1056,7 @@
    ],
    "type": "object"
   },
-  "paramCount": 18
+  "paramCount": 19
  },
  "read_project_file": {
   "descriptionLength": 297,

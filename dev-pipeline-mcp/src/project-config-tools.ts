@@ -27,7 +27,8 @@ import {
 import { textResult } from "./shared.js";
 import { resolveProjectFlow } from "./workflow/project-flow.js";
 import { getServerInfo } from "./build-info.js";
-import { SETUP_DEFAULT_PROJECT, SETUP_GIT_ROOTS, SETUP_PROJECT_DIR, SETUP_SASD_CONFIG } from "./overview-prompts.js";
+import { SETUP_DEFAULT_PROJECT, SETUP_GIT_ROOTS, SETUP_PROJECT_DIR, SETUP_REVISION_UNIT, SETUP_SASD_CONFIG } from "./overview-prompts.js";
+import { registerRevisionUnit, resolveRevisionUnit } from "./revision-unit-store.js";
 
 const GATES_HINT =
   "這個專案目錄還沒有 gates.json（沒有任何機械式關卡）。如果想強制工程師的 02-implementation.md 一定要有標題含「查重」的一節，可以把 dev-pipeline-mcp 的 templates/gates.example.json 複製到 <projectDir>/.pipeline/gates.json；這只是提示，要不要啟用請問使用者，不要自己複製。";
@@ -61,6 +62,7 @@ const resolveSchemas = {
   git_roots: z.object({ projectDir: projectDirField }),
   svn_workcopies: z.object({ projectDir: projectDirField }),
   flow: z.object({ projectGid: projectGidField }),
+  revision_unit: z.object({ projectDir: projectDirField }),
 } as const;
 
 const registerSchemas = {
@@ -94,6 +96,7 @@ const registerSchemas = {
     projectDir: projectDirField,
     workCopies: z.array(z.object({ label: z.string(), workCopyPath: z.string(), connectionId: z.string() })).min(1),
   }),
+  revision_unit: z.object({ projectDir: projectDirField, value: z.string() }),
 } as const;
 
 export const PROJECT_CONFIG_KINDS = [
@@ -105,6 +108,7 @@ export const PROJECT_CONFIG_KINDS = [
   "git_roots",
   "svn_workcopies",
   "flow",
+  "revision_unit",
 ] as const;
 export type ProjectConfigKind = (typeof PROJECT_CONFIG_KINDS)[number];
 type RegisterKind = Exclude<ProjectConfigKind, "flow">;
@@ -115,6 +119,7 @@ const PROJECT_CONFIG_DESCRIPTION =
   "legacy_test_profile 預設 false 不用問；test_capability 找不到（found:false）時工程師第一次動手前問使用者一次；**這兩者只有使用者主動告知才 register，不要依程式碼猜**。" +
   "git_roots：run_project_shell 執行 git 前必須已登記。" +
   "svn_workcopies：**上傳/更新/刪除只能由使用者在網頁按按鈕，AI 沒有任何工具能修改 SVN**，此 kind 只存設定；只有使用者主動告知才 register、不要猜路徑；登記前對每份 svn status 驗證，不過整批不登記，且整份覆寫原登記。" +
+  "revision_unit：這套系統（projectDir）SA／SD 版本管控歷程的「修訂單位」，每套系統問使用者一次（可留空）；register 帶 projectDir 與 value（空字串合法＝留空，一樣算已詢問）；work_item create 在尚未登記時會要求先登記。" +
   "flow（只有 resolve）：唯讀，回傳依專案模式展開的 workflow（角色順序、關卡、硬停點）；讀 gates.json／flow.json 時與其他規則檔讀取一致，會寫規則歷史快照（內容有變才寫）。" +
   "resolve 找不到時多數 kind 回傳 needsInput 與 instructions，照做後呼叫 register。";
 
@@ -167,6 +172,10 @@ async function resolveConfig<K extends ProjectConfigKind>(kind: K, a: z.infer<(t
     }
     case "flow":
       return resolveFlowSafely(args.projectGid);
+    case "revision_unit": {
+      const entry = await resolveRevisionUnit(args.projectDir);
+      return textResult(entry ? { found: true, asked: entry.asked, revisionUnit: entry.value } : { found: false, needsInput: true, instructions: SETUP_REVISION_UNIT });
+    }
   }
 }
 
@@ -292,6 +301,10 @@ async function registerConfig<K extends RegisterKind>(kind: K, a: z.infer<(typeo
       return textResult({ success: true, projectDir: args.projectDir, gitRoots: args.gitRoots });
     case "svn_workcopies":
       return registerSvnWorkcopies(args);
+    case "revision_unit": {
+      const entry = await registerRevisionUnit(path.resolve(args.projectDir), args.value);
+      return textResult({ success: true, projectDir: args.projectDir, revisionUnit: entry.value, asked: true });
+    }
   }
 }
 
@@ -396,7 +409,8 @@ export function registerProjectConfigTools(server: McpServer): void {
       kind: z.enum(PROJECT_CONFIG_KINDS).describe("設定種類"),
       action: z.enum(["resolve", "register"]).describe("resolve=查詢、register=登記"),
       projectGid: z.string().optional().describe("Asana 專案 gid（git_roots／svn_workcopies 以外都要）"),
-      projectDir: z.string().optional().describe("專案目錄絕對路徑（project_dir register、git_roots、svn_workcopies）"),
+      projectDir: z.string().optional().describe("專案目錄絕對路徑（project_dir register、git_roots、svn_workcopies、revision_unit）"),
+      value: z.string().optional().describe("revision_unit register 必填：修訂單位（空字串＝留空）"),
       cwd: z.string().nullable().optional().describe("default_project：工作目錄絕對路徑（一律帶）"),
       workspaceGid: z.string().optional().describe("default_project register 必填：工作區 gid"),
       projectName: z.string().optional().describe("default_project register 必填：專案名稱"),

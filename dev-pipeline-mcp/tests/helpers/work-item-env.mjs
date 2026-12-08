@@ -40,7 +40,7 @@ export const VALID_SYSTEM_ER = [
 ].join("\n");
 /** 通過 mockup 檢查的精簡可操作原型。 */
 export const VALID_MOCKUP = `<!doctype html><html><body data-demo-states="normal,loading,success,failed,empty"><h2>本次變更說明</h2><p>無既有行為變更</p><button id="b">登入</button><script>document.getElementById("b").addEventListener("click", function () {});</script></body></html>`;
-/** 通過所有 SA 檢查的精簡客戶版 SA（只用一張圖 sa-images/a.png）。 */
+/** 通過所有 SA 檢查的精簡客戶版 SA（兩張不同的圖 sa-images/a.png、b.png；同一張圖不可重複引用）。 */
 export const VALID_SA = [
   "# 登入：需求說明", "", "| 項目 | 內容 |", "| --- | --- |", "| 功能名稱 | 登入 |", "| 文件版次 | 0.1 |", "| 系統分析者 | 系統分析師 |", "| 審查者 |  |", "",
   "## 版本管控歷程", "", "| 版次 | 發行日期 | 修訂說明 | 修訂單位 | 修訂人員 |", "| --- | --- | --- | --- | --- |", "| 0.1 | 2026/11/10 | 初版 | 示範團隊 | 系統分析師 |", "",
@@ -48,17 +48,17 @@ export const VALID_SA = [
   "## 畫面", "![登入畫面](sa-images/a.png)", "", "畫面上有帳號、密碼欄位與登入按鈕。", "",
   "## 操作說明", "1. 輸入帳號與密碼。", "2. 按下登入。", "",
   "## 帳號規則", "", "| 規則 | 說明 |", "| --- | --- |", "| 必填 | 帳號與密碼都要輸入 |", "",
-  "## 輸入時的提示", "提示顯示在欄位下方。", "", "**帳號空白**", "", "![帳號空白](sa-images/a.png)", "",
+  "## 輸入時的提示", "提示顯示在欄位下方。", "", "**帳號空白**", "", "![帳號空白](sa-images/b.png)", "",
 ].join("\n");
 /** 通過 SD 標準檢查的精簡 SD（使用資料表 t 對應 VALID_TABLE_SCHEMA，共用方法 ExcelUtil）。 */
 export const VALID_SD = [
   "| 程式代號 | login | 使用技術 | Node.js |", "| --- | --- | --- | --- |", "| 程式名稱 | 登入 | 系統分析者 | 系統分析師 |", "| 上層程式名稱 | 會員中心 | 程式設計者 |  |", "| 程式類別 | 查詢 | 審查者 |  |", "",
   "## 版本管控歷程", "", "| 版次 | 發行日期 | 修訂說明 | 修訂單位 | 修訂人員 |", "| --- | --- | --- | --- | --- |", "| 0.1 | 2026/11/10 | 初版 | 示範團隊 | 系統分析師 |", "",
-  "## 目錄", "", "一、規格說明", "二、流程圖", "三、API 說明", "",
+  "## 目錄", "", "- [規格說明](#規格說明)", "- [流程圖](#流程圖)", "- [API 說明](#api-說明)", "",
   "## 規格說明", "", "### 1. 使用資料表", "", "| Table | 功能 | 說明 | 結構文件 |", "| --- | --- | --- | --- |", "| t | 帳號 | 帳號資料 | [t 資料表結構](TableSchema/t.md#t) |", "",
   "### 2. 前端功能與 API 對應表", "", "| 前端功能 | 觸發時機 | 呼叫的 API | 成功時 | 失敗時 | 前端位置 |", "| --- | --- | --- | --- | --- | --- |", "| 登入 | 按下登入 | 登入 `POST /api/login` | 進入首頁 | 訊息區顯示錯誤 | src/ui/login-page.js |", "",
   "### 3. 共用方法清單", "", "| 共用方法 | 位置 | 類型 | 被誰使用 | 說明 |", "| --- | --- | --- | --- | --- |", "| ExcelUtil | src/main/ExcelUtil.java | 重用既有 | 登入 API 的服務層 | 既有 Excel 匯出工具，登入紀錄下載時直接沿用 |", "",
-  "### 4. 共用回應與錯誤碼", "", "| HTTP | code | message | 說明 | 檢核位置 | 前端提示位置 |", "| --- | --- | --- | --- | --- | --- |", "| 401 | LOGIN_FAILED | 帳號或密碼錯誤 | 驗證失敗 | 僅後端 | 訊息區 |", "",
+  "### 4. 共用回應與錯誤碼", "", "| HTTP | code | message |", "| --- | --- | --- |", "| 401 | LOGIN_FAILED | 帳號或密碼錯誤 |", "",
   "## 流程圖", "", "![登入流程圖](flow.png)", "", "會員輸入帳號密碼後由後端查詢帳號，不存在回 401，存在則登入成功。", "",
   "## API 說明", "", "### 1. 登入", "", "**URL:** /api/login", "", "**METHOD:** POST", "", "**Controller:** src/api/login-controller.js ── login()", "", "**Service:** src/api/login-service.js ── login()", "", "**Repository:** src/api/login-repository.js ── findAccount()", "", "**使用的共用方法:** ExcelUtil", "",
   "#### INPUT", "", "| ElementName | ElementType | 必填 | 對應 DB 欄位 | 註解 |", "| --- | --- | --- | --- | --- |", "| account | string | Y | t.id | 帳號 |", "",
@@ -90,6 +90,11 @@ export async function setupEnv(prefix, { renderer } = {}) {
   await Promise.all([server.connect(a), client.connect(b)]);
 
   async function call(args) {
+    // 建立工作項目前專案要先登記修訂單位；預設自動登記為「示範團隊」，測試未登記情境時設 env.noAutoRevisionUnit = true
+    if (args.action === "create" && typeof args.projectDir === "string" && !env.noAutoRevisionUnit) {
+      const { resolveRevisionUnit, registerRevisionUnit } = await import("../../dist/revision-unit-store.js");
+      if (!(await resolveRevisionUnit(args.projectDir))) await registerRevisionUnit(args.projectDir, "示範團隊");
+    }
     const r = await client.callTool({ name: "work_item", arguments: args });
     const text = r.content[0].text;
     return { isError: !!r.isError, text, json: JSON.parse(text) };
@@ -99,7 +104,8 @@ export async function setupEnv(prefix, { renderer } = {}) {
     if (r.isError) throw new Error(r.text);
     return { id: r.json.workItemId, dir: r.json.dir };
   }
-  return { tmp, projectDir, call, create, store, client, cleanup: () => rm(tmp, { recursive: true, force: true }) };
+  const env = { tmp, projectDir, call, create, store, client, noAutoRevisionUnit: false, cleanup: () => rm(tmp, { recursive: true, force: true }) };
+  return env;
 }
 
 /** 依角色補齊合格的交件檔。 */
@@ -109,7 +115,7 @@ export async function fulfil(dir, roleId, opts = {}) {
     "baseline-survey": async () => { await w("baseline.md", BASELINE_TECH_OK); await w("impact.md", REUSABLE_LIST_OK); },
     "tech-selector": async () => w("tech-stack.md", techStackFor(JSON.parse(await readFile(path.join(dir, "status.json"), "utf-8")).tech_source)),
     "mockup-designer": () => w("sa-mockup/index.html", VALID_MOCKUP),
-    "sa-analyst": async () => { const decommission = await readFile(path.join(dir, "status.json"), "utf-8").then((x) => JSON.parse(x).kind === "decommission", () => false); await w("01-sa.md", decommission ? `${VALID_SA}\n## 下線範圍與理由\n整個訂單模組下線，改由新系統承接。\n\n## 資料處理\n移交給 新訂單\n` : VALID_SA); await w("sa-notes.md", "## 待確認問題\n- 無\n"); await writeFile(path.join(dir, "sa-images", "a.png"), PNG); },
+    "sa-analyst": async () => { const decommission = await readFile(path.join(dir, "status.json"), "utf-8").then((x) => JSON.parse(x).kind === "decommission", () => false); await w("01-sa.md", decommission ? `${VALID_SA}\n## 下線範圍與理由\n整個訂單模組下線，改由新系統承接。\n\n## 資料處理\n移交給 新訂單\n` : VALID_SA); await w("sa-notes.md", "## 待確認問題\n- 無\n"); await writeFile(path.join(dir, "sa-images", "a.png"), PNG); await writeFile(path.join(dir, "sa-images", "b.png"), PNG); },
     "db-designer": async () => { await w("02-db.sql", opts.sql ?? "CREATE TABLE t (id INT PRIMARY KEY);"); await w("TableSchema/t.md", VALID_TABLE_SCHEMA); await w("TableSchema/system-er.md", VALID_SYSTEM_ER); await w("TableSchema/_src/t.mmd", ER_SRC); await w("TableSchema/_src/system-er.mmd", ER_SRC); await w("TableSchema/er/t.png", PNG); await w("TableSchema/er/system-er.png", PNG); },
     "flow-analyst": async () => { await w("flow.mmd", "graph TD\nA-->B"); await writeFile(path.join(dir, "flow.png"), PNG); },
     "sd-analyst": async () => {

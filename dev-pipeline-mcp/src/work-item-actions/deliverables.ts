@@ -11,6 +11,7 @@ import { checkImpactReuseList, checkReuseRecord } from "../workflow/reuse-record
 import { checkSaImages, SA_FILE_NAME, validateImageRef } from "../workflow/sa-image-check.js";
 import { checkSaNoCode } from "../workflow/sa-no-code-check.js";
 import { checkSaStandard } from "../workflow/sa-standard-check.js";
+import type { VersionRowContext } from "../workflow/version-row-check.js";
 import { checkSdLayers } from "../workflow/sd-layer-check.js";
 import { checkSaNonFunctional } from "../workflow/nfr-items.js";
 import { loadNfrConfig } from "./nfr-load.js";
@@ -85,7 +86,7 @@ async function checkVerdictFile(file: string, routeOnFail: Record<string, string
   return [];
 }
 
-async function checkSa(dir: string, legacy: boolean, highRisk: boolean, projectDir?: string | null, observability = false, authorization = false, kind?: string): Promise<string[]> {
+async function checkSa(dir: string, legacy: boolean, highRisk: boolean, projectDir?: string | null, observability = false, authorization = false, kind?: string, versionRow: VersionRowContext = {}): Promise<string[]> {
   if ((await sizeOf(path.join(dir, SA_FILE_NAME))) === null) return [`缺少 ${SA_FILE_NAME}，無法檢查 SA 截圖`];
   const problems: string[] = [];
   try {
@@ -102,7 +103,7 @@ async function checkSa(dir: string, legacy: boolean, highRisk: boolean, projectD
   }
   try {
     const saText = await readFile(path.join(dir, SA_FILE_NAME), "utf-8");
-    problems.push(...checkSaStandard(saText).map((v) => `SA 標準檢查未通過：${v}`));
+    problems.push(...checkSaStandard(saText, versionRow).map((v) => `SA 標準檢查未通過：${v}`));
     if (highRisk) problems.push(...checkSaRequirementIds(saText).map((v) => `SA 需求編號檢查未通過：${v}`));
     if (kind === "decommission") problems.push(...checkSaDecommission(saText).map((v) => `SA 下線檢查未通過：${v}`));
     if (observability) problems.push(...checkSaBusinessEvents(saText).map((v) => `SA 業務事件檢查未通過：${v}`));
@@ -149,7 +150,7 @@ async function checkReuse(dir: string, roleId: string, def: WorkflowDefinition):
 }
 
 /** SD 新標準檢查（含 TableSchema 連結的檔案存在檢查）。 */
-async function checkSd(dir: string, def: WorkflowDefinition, projectDir: string | null | undefined, legacy: boolean, highRisk: boolean, observability = false, authorization = false): Promise<string[]> {
+async function checkSd(dir: string, def: WorkflowDefinition, projectDir: string | null | undefined, legacy: boolean, highRisk: boolean, observability = false, authorization = false, versionRow: VersionRowContext = {}): Promise<string[]> {
   const file = def.artifacts.find((a) => a.id === "sd")?.file;
   if (!file) return [];
   try {
@@ -163,7 +164,7 @@ async function checkSd(dir: string, def: WorkflowDefinition, projectDir: string 
     const auditEvents = observability ? checkSdAuditEvents(text, { requireSection: highRisk }).map((v) => `SD 稽核事件檢查未通過：${v}`) : [];
     const permissions = authorization ? checkSdPermissions(text, await loadPermissionRegistry(projectDir)).map((v) => `SD 權限碼檢查未通過：${v}`) : [];
     const sensitive = authorization ? await sensitiveProblems(dir, text) : [];
-    return [...checkSdStructure(text, dir, projectDir, { legacy }).map((v) => `SD 標準檢查未通過：${v}`), ...rollout, ...trace, ...failureModes, ...logEvents, ...auditEvents, ...permissions, ...sensitive];
+    return [...checkSdStructure(text, dir, projectDir, { legacy, versionRow }).map((v) => `SD 標準檢查未通過：${v}`), ...rollout, ...trace, ...failureModes, ...logEvents, ...auditEvents, ...permissions, ...sensitive];
   } catch {
     return []; // 檔案缺漏已由一般交件檢查回報
   }
@@ -304,7 +305,13 @@ export interface DeliverableContext {
   selectedStyle?: string | undefined;
   /** 舊版面工作項目（快照含 flow-analyst）：ER 圖 Mermaid 內嵌文件、SD 沒有流程圖章節、SA 可含 mermaid，新舊格式都收。 */
   legacy?: boolean | undefined;
+  /** SA／SD 第一次 write 時記下的版本管控歷程列數（status.version_row_baseline）；沒有就不檢查列數。 */
+  versionRowBaseline?: { sa?: number; sd?: number; docs?: Record<string, number> } | undefined;
+  /** 專案登記的修訂單位（可為空字串）；null／undefined＝沒登記，不檢查修訂單位欄。 */
+  revisionUnit?: string | null | undefined;
 }
+
+const versionRowFor = (ctx: DeliverableContext, which: "sa" | "sd"): VersionRowContext => ({ baselineRows: ctx.versionRowBaseline?.[which], revisionUnit: ctx.revisionUnit });
 
 export async function checkDeliverables(dir: string, roleId: string, def: WorkflowDefinition, ctx: DeliverableContext = {}): Promise<string[]> {
   const role = def.roles.find((r) => r.id === roleId);
@@ -335,14 +342,14 @@ export async function checkDeliverables(dir: string, roleId: string, def: Workfl
     }
   }
   if (roleId === "sa-analyst") problems.push(...(await saCapabilityProblems(dir, ctx.projectDir, ctx.modules, ctx.highRisk === true).catch((e) => [`SA 能力宣告檢查失敗：${e instanceof Error ? e.message : String(e)}`])));
-  if (roleId === "sa-analyst") problems.push(...(await checkSa(dir, ctx.legacy === true, ctx.highRisk === true, ctx.projectDir, observability, authorization, ctx.kind)));
-  if (roleId === "db-designer") problems.push(...checkTableSchemas(dir, { baseline: ctx.baseline, projectDir: ctx.projectDir, legacy: ctx.legacy }).map((v) => `資料表結構文件檢查未通過：${v}`));
+  if (roleId === "sa-analyst") problems.push(...(await checkSa(dir, ctx.legacy === true, ctx.highRisk === true, ctx.projectDir, observability, authorization, ctx.kind, versionRowFor(ctx, "sa"))));
+  if (roleId === "db-designer") problems.push(...checkTableSchemas(dir, { baseline: ctx.baseline, projectDir: ctx.projectDir, legacy: ctx.legacy, versionRowBaselines: ctx.versionRowBaseline?.docs }).map((v) => `資料表結構文件檢查未通過：${v}`));
   if (roleId === "db-designer" && ctx.highRisk === true) problems.push(...(await concurrencyProblems(dir)));
   if (roleId === "mockup-designer") problems.push(...checkMockupDir(dir, { selectedStyle: ctx.selectedStyle }).map((v) => `mockup 檢查未通過：${v}`));
   if (roleId === "sd-analyst") problems.push(...checkMermaidFile(dir).map((v) => `流程圖（flow.mmd）格式檢查未通過：${v}`));
   if (roleId === "tester") problems.push(...(await checkTest(dir, ctx.highRisk === true)));
   if (roleId === "tester") problems.push(...(await scenarioTestProblems(dir, ctx.projectDir, ctx.modules, ctx.highRisk === true).catch((e) => [`情境測試檢查失敗：${e instanceof Error ? e.message : String(e)}`])));
-  if (roleId === "sd-analyst") problems.push(...(await checkSd(dir, def, ctx.projectDir, ctx.legacy === true, ctx.highRisk === true, observability, authorization)));
+  if (roleId === "sd-analyst") problems.push(...(await checkSd(dir, def, ctx.projectDir, ctx.legacy === true, ctx.highRisk === true, observability, authorization, versionRowFor(ctx, "sd"))));
   if (roleId === "sd-analyst") problems.push(...(await sdModuleMapProblems(dir, ctx.projectDir, ctx.modules, ctx.highRisk === true).catch((e) => [`模組地圖檢查失敗：${e instanceof Error ? e.message : String(e)}`])));
   if (roleId === "backend-engineer") problems.push(...(await checkLayers(dir, def, ctx.projectDir)));
   if ((roleId === "backend-engineer" || roleId === "frontend-engineer") && ctx.highRisk === true) problems.push(...(await failureImplProblems(dir, def, roleId, ctx.projectDir)));

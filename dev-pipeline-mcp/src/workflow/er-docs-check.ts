@@ -10,6 +10,7 @@ import { IMAGE_RE } from "./sa-image-check.js";
 import type { SqlTable } from "./sql-schema-parse.js";
 import { mermaidBlocks } from "./table-schema-doc.js";
 import { checkVersionHistory } from "./version-history-check.js";
+import { checkVersionRowCount } from "./version-row-check.js";
 
 export const MODULE_ER_HEADING = "模組 ER 圖";
 export const SYSTEM_ER_HEADING = "系統 ER 圖";
@@ -87,6 +88,8 @@ export interface SystemErInput {
   noChange?: boolean;
   /** 舊格式工作項目（ER 圖 Mermaid 內嵌在文件章節）仍接受。 */
   legacy?: boolean;
+  /** 各文件第一次 write 記下的版本管控歷程列數（key 為 TableSchema/<檔名>.md）；系統 ER 圖文件用 SYSTEM_ER_PATH 那筆。 */
+  versionRowBaselines?: Readonly<Record<string, number>> | undefined;
 }
 
 /** 既有資料表之間（子表為既有表）的外鍵，系統圖也要畫。 */
@@ -111,7 +114,7 @@ export function checkSystemEr(input: SystemErInput): string[] {
   const file = path.join(input.dir, SYSTEM_ER_PATH);
   if (!existsSync(file)) return [`缺少系統 ER 圖文件 ${SYSTEM_ER_PATH}（畫全系統所有資料表與關聯，格式見資料表結構文件範本）`];
   const text = readFileSync(file, "utf-8");
-  const problems = [...checkVersionHistory(text, SYSTEM_ER_PATH), ...existingSourceProblem(text, input)];
+  const problems = [...checkVersionHistory(text, SYSTEM_ER_PATH), ...checkVersionRowCount(text, SYSTEM_ER_PATH, input.versionRowBaselines?.[SYSTEM_ER_PATH]), ...existingSourceProblem(text, input)];
   const src = embeddedDiagram(text, SYSTEM_ER_HEADING, SYSTEM_ER_PATH, "system-er.png", input.dir, problems, input.legacy === true);
   if (src === null) return problems;
   const tables = [...input.sqlTables, ...input.existing];

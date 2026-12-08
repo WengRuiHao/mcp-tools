@@ -21,7 +21,7 @@ test("confirmed：寫出 final-summary.md，回傳 summaryFile 與簡短摘要�
   assert.match(r.json.finalSummaryBrief, /道關卡/);
   assert.equal(r.json.warning, undefined);
   const text = await readFile(r.json.summaryFile, "utf-8");
-  for (const s of ["一、基本資料", "二、關卡時間線", "三、硬停點與退回紀錄", "四、產出物清單", "使用者說驗收通過", "測試需求", "sa-images 張數：1 張", "evidence 張數：1 張", "flow.png：存在"]) assert.ok(text.includes(s), s);
+  for (const s of ["一、基本資料", "二、關卡時間線", "三、硬停點與退回紀錄", "四、產出物清單", "使用者說驗收通過", "測試需求", "sa-images 張數：2 張", "evidence 張數：1 張", "flow.png：存在"]) assert.ok(text.includes(s), s);
   assert.match(text, /最終驗收（final-acceptance）：確認｜使用者本人/);
   assert.match(text, /SA 內容檢查（sa-content-check）：通過｜程式檢查/);
   assert.doesNotMatch(text, /[{}]|"decision"|�|undefined/);

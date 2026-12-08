@@ -135,7 +135,24 @@ function collectImageRefs(text: string): { ref: string; line: number; heading: s
   return refs;
 }
 
-/** 至少一張圖（畫面），且所有圖片引用都有效。 */
+/** 同一個圖檔被引用超過一次：每個畫面狀態要有自己的截圖，不可拿同一張圖代替。 */
+export function duplicateRefViolations(refs: readonly { ref: string; line: number; heading: string }[]): SaImageViolation[] {
+  const groups = new Map<string, { ref: string; line: number; heading: string }[]>();
+  for (const r of refs) {
+    let key = r.ref.replace(/^\.\//, "");
+    try {
+      key = decodeURIComponent(key);
+    } catch {
+      // 保留原字串
+    }
+    groups.set(key, [...(groups.get(key) ?? []), r]);
+  }
+  return [...groups.values()]
+    .filter((g) => g.length > 1)
+    .map((g) => ({ heading: g[1].heading, line: g[1].line, reason: `圖檔「${g[0].ref}」被引用了 ${g.length} 次（第 ${g.map((x) => x.line).join("、")} 行）：每個畫面狀態要有自己的截圖，圖與說明文字必須一致，不可重複使用同一張圖` }));
+}
+
+/** 至少一張圖（畫面），且所有圖片引用都有效，同一張圖不可重複引用。 */
 export function checkSaImages(workItemDir: string): SaImageCheckResult {
   const saPath = path.join(workItemDir, SA_FILE_NAME);
   if (!existsSync(saPath)) {
@@ -150,5 +167,6 @@ export function checkSaImages(workItemDir: string): SaImageCheckResult {
     const reason = validateImageRef(r.ref, imagesRoot);
     return reason ? [{ heading: r.heading, line: r.line, reason }] : [];
   });
+  violations.push(...duplicateRefViolations(refs));
   return { ok: violations.length === 0, violations, imageCount: refs.length };
 }

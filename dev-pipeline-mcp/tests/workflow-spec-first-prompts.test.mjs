@@ -97,7 +97,7 @@ test("S14 sa-analyst：禁用詞與內部檔名清單、翻新案依據只放 sa
 
 test("db-designer：分組文件、每表小節、關聯清單、模組與系統 ER 圖、PNG 轉圖、brownfield 標註、版本管控歷程、不指向內部過程檔", () => {
   const t = getSpecFirstRolePrompt("db-designer");
-  for (const k of ["TableSchema/<主表名>.md", "template=table-schema", "有外鍵關聯且屬同一業務主題", "不要把整個系統塞進一份", "## 本文件包含的資料表", "## 版本管控歷程", "## 模組 ER 圖", "## 資料表：<表名>", "### 欄位清單", "# ｜欄位｜型別｜PK｜說明", "### 索引", "### 各規格使用欄位對照", "相對路徑連結", "## 關聯清單", "子表｜子表欄位｜父表｜父表欄位｜關係｜依據", "外鍵約束", "邏輯關聯", "一對多", "一對一", "必選", "可選", "||--o{", "o|", "|o", "TableSchema/system-er.md", "er/system-er.png", "本次新增", "本次修改", "## 既有資料表", "db_schema", "render", "destDir=er", "新增一列", "不指向 02-db.sql、02-db.md", "資料表結構文件檢查", "欄位完整性由各表的欄位清單負責", "邏輯關聯的真偽由規格驗證師判斷"]) assert.ok(t.includes(k), k);
+  for (const k of ["TableSchema/<主表名>.md", "template=table-schema", "有外鍵關聯且屬同一業務主題", "不要把整個系統塞進一份", "## 本文件包含的資料表", "## 版本管控歷程", "## 模組 ER 圖", "## 資料表：<表名>", "### 欄位清單", "# ｜欄位｜型別｜PK｜說明", "### 索引", "### 各規格使用欄位對照", "相對路徑連結", "## 關聯清單", "子表｜子表欄位｜父表｜父表欄位｜關係｜依據", "外鍵約束", "邏輯關聯", "一對多", "一對一", "必選", "可選", "||--o{", "o|", "|o", "TableSchema/system-er.md", "er/system-er.png", "本次新增", "本次修改", "## 既有資料表", "db_schema", "render", "destDir=er", "只留本工作項目一列", "不指向 02-db.sql、02-db.md", "資料表結構文件檢查", "欄位完整性由各表的欄位清單負責", "邏輯關聯的真偽由規格驗證師判斷"]) assert.ok(t.includes(k), k);
 });
 
 test("db-designer：破壞性語句與回滾", () => {
@@ -163,4 +163,13 @@ test("sd-analyst：使用資料表連結為 TableSchema/<文件>.md#表名（分
   for (const k of ["分組", "TableSchema/<文件>.md#表名", "邏輯關聯", "無法驗證真偽", "ER 圖", "本次新增", "唯一例外"]) assert.ok(v.includes(k), k);
   const notes = Object.fromEntries(wf.roles.map((r) => [r.id, r.roleNotes ?? ""]));
   assert.ok(notes["sd-analyst"].includes("#表名") && notes["spec-verifier"].includes("邏輯關聯") && notes["spec-verifier"].includes("ER 圖"));
+});
+
+test("spec-verifier：前端對應表簡短不是缺漏，不得要求重複畫面細節，且不含舊的逐項要求", () => {
+  const t = getSpecFirstRolePrompt("spec-verifier");
+  assert.ok(t.includes("對應表簡短不是缺漏"));
+  assert.ok(t.includes("不得要求它重複 SA 的畫面細節"));
+  assert.ok(t.includes("與 SD 的 API 行為") && t.includes("不矛盾"));
+  assert.ok(!t.includes("成功與失敗時的行為"), "舊的逐項要求不應存在");
+  assert.ok(t.includes("系統紀錄") && t.includes("不算與 SA 矛盾"));
 });

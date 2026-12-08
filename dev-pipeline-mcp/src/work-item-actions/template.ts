@@ -30,5 +30,8 @@ export async function handleTemplate(a: WorkItemArgs): Promise<ToolReply> {
   } catch {
     throw new WorkItemActionError(`讀不到範本檔「${file}」（引擎安裝不完整）；請回報給維護者，先依角色說明的結構自行撰寫。`);
   }
-  return okReply({ template, content, note: "這是已通過系統檢查的合格樣本：照它的章節、表頭與格式，把內容換成這次需求。" });
+  const sdNote = template === "sd" ? " SD 的目錄每項都要是錨點連結（[標題](#錨點)）；共用回應與錯誤碼表頭只用 HTTP｜code｜message 三欄且不被空行切斷；頂層章節只能是版本管控歷程、目錄、規格說明、流程圖、API 說明，系統層說明（新服務設計、建置與閘道、部署與金鑰檔、初始化 SQL、測試策略、風險與限制）改寫到專案層文件 system-design.md（project_doc_write，每個功能或服務一個「## 標題」段落），SD 內必要時用一句話加連結指向它。system-design.md 只放系統層說明（系統與模組組成、呼叫關係、設定與金鑰機制、閘道與部署、系統層風險與限制），不放這次需求才有的檔案清單、禁動清單、驗證任務清單、測試案例對照、數值的理由敘述，也不放與 SD／SA 重複的業務邏輯與判定表；更新時先用 project_doc_read 帶 section 讀既有段落、就地修改，過時內容刪除，不寫歷程與「為什麼這樣定」；單一段落超過約 150 行或整份超過約 24KB 會收到 systemDesignWarnings。前端功能與 API 對應表的「成功時」「失敗時」每格一句話、結果導向（目標 40 字內，超過 60 字擋回），畫面細節由 SA 與 API 說明承載。" : "";
+  const versionNote = template === "sa" || template === "sd" ? " 版本管控歷程只留本工作項目的一列（被打回或來回修改時改同一列，不新增 0.2、0.3），修訂說明一句話、60 字內、不寫審查或打回等流程用語；修訂單位填 work_item get 回傳的 revisionUnit，空字串就留空，不要自行填任何名稱（範本的修訂單位留空）。" : "";
+  const saNote = template === "sa" ? " 同一張截圖不可引用兩次，每個畫面狀態要有自己的截圖；附圖前要實際打開確認圖與旁邊文字一致。" : "";
+  return okReply({ template, content, note: `這是已通過系統檢查的合格樣本：照它的章節、表頭與格式，把內容換成這次需求。${sdNote}${versionNote}${saNote}` });
 }

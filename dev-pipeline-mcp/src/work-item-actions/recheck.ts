@@ -3,6 +3,7 @@ import type { TicketStatus } from "../pipeline-store.js";
 import { isRoleDone } from "../workflow/work-item-progress.js";
 import { isLegacyLayout } from "./context.js";
 import { checkDeliverables } from "./deliverables.js";
+import { versionContextFor } from "./version-context.js";
 
 /** 角色已 done 後重寫它的產出檔：重跑與 done 相同的交件內容檢查（checkDeliverables），結果附在 write 回傳。 */
 
@@ -38,7 +39,7 @@ export async function recheckAfterWrite(dir: string, status: TicketStatus, def: 
   const failures: string[] = [];
   for (const roleId of roles) {
     try {
-      const problems = await checkDeliverables(dir, roleId, def, { techSource: status.tech_source, highRisk: status.high_risk === true, projectDir: status.project_dir, baseline: status.baseline, kind: status.kind, legacy: isLegacyLayout(status) });
+      const problems = await checkDeliverables(dir, roleId, def, { techSource: status.tech_source, highRisk: status.high_risk === true, projectDir: status.project_dir, baseline: status.baseline, kind: status.kind, legacy: isLegacyLayout(status), ...(await versionContextFor(status)) });
       failures.push(...problems.map((p) => (roles.length > 1 ? `[${roleId}] ${p}` : p)));
     } catch (e) {
       failures.push(`[${roleId}] 重新檢查時發生錯誤：${e instanceof Error ? e.message : String(e)}`);

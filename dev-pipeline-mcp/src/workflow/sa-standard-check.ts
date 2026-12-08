@@ -6,6 +6,7 @@ import { parseTable } from "./md-table.js";
 import { extractSection } from "./reuse-record-check.js";
 import { eachLine, HEADING_RE, IMAGE_RE, listHeadings, SA_FILE_NAME } from "./sa-image-check.js";
 import { checkVersionHistory, VERSION_HISTORY_HEADER } from "./version-history-check.js";
+import { checkVersionRowRules, type VersionRowContext } from "./version-row-check.js";
 
 export const REQUIRED_SECTIONS: readonly string[] = ["功能目的", "畫面", "操作說明"];
 export const TIP_HEADING_WORD = "提示";
@@ -125,8 +126,8 @@ function checkTips(text: string): string[] {
 }
 
 /** 檢查 01-sa.md 全文是否符合 SA 新標準。 */
-export function checkSaStandard(text: string): string[] {
-  const problems = [...checkSections(text), ...checkBasicInfo(text), ...checkVersionHistory(text, SA_FILE_NAME)];
+export function checkSaStandard(text: string, versionRow: VersionRowContext = {}): string[] {
+  const problems = [...checkSections(text), ...checkBasicInfo(text), ...checkVersionHistory(text, SA_FILE_NAME), ...checkVersionRowRules(text, SA_FILE_NAME, versionRow)];
   if (countRuleTables(text) === 0) problems.push(`${SA_FILE_NAME} 沒有任何規則表格（規則、欄位、格式類內容一律用表格）`);
   problems.push(...checkWording(text), ...checkTips(text));
   return problems;

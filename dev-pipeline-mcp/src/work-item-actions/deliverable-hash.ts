@@ -6,6 +6,7 @@ import type { WorkflowDefinition } from "../workflow/schema.js";
 import { isRoleDone } from "../workflow/work-item-progress.js";
 import { isLegacyLayout } from "./context.js";
 import { checkDeliverables } from "./deliverables.js";
+import { versionContextFor } from "./version-context.js";
 
 /**
  * 問題 80：角色可能不走 work_item write、直接用 Edit／Write 改產出檔。引擎在角色 done 與 write 通過檢查時，
@@ -88,7 +89,7 @@ export async function recheckChangedRoles(dir: string, status: TicketStatus, def
       hashes[role.id] = current;
       continue;
     }
-    const roleProblems = await checkDeliverables(dir, role.id, def, { techSource: status.tech_source, highRisk: status.high_risk === true, projectDir: status.project_dir, baseline: status.baseline, kind: status.kind, selectedStyle, legacy }).catch((e: unknown) => [`重新檢查時發生錯誤：${e instanceof Error ? e.message : String(e)}`]);
+    const roleProblems = await checkDeliverables(dir, role.id, def, { techSource: status.tech_source, highRisk: status.high_risk === true, projectDir: status.project_dir, baseline: status.baseline, kind: status.kind, selectedStyle, legacy, ...(await versionContextFor(status)) }).catch((e: unknown) => [`重新檢查時發生錯誤：${e instanceof Error ? e.message : String(e)}`]);
     if (roleProblems.length === 0) {
       hashes[role.id] = current;
       continue;
