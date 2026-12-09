@@ -3,7 +3,7 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { PROJECT_DOCS_DIR } from "../project-docs-store.js";
 import { systemDesignSizeWarnings, SYSTEM_DESIGN_FILE } from "../system-design-size.js";
-import { docBloatWarnings, mockupSizeWarnings, profileFor } from "../workflow/doc-bloat-check.js";
+import { crossDocDuplicateWarnings, docBloatWarnings, mockupSizeWarnings, profileFor } from "../workflow/doc-bloat-check.js";
 import { schemaDocFiles } from "../workflow/table-schema-check.js";
 
 const readOptional = (p: string): Promise<string | null> => readFile(p, "utf-8").catch(() => null);
@@ -37,7 +37,11 @@ export async function lengthWarningsFor(dir: string, projectDir: string | null |
   if (roleId === "mockup-designer") out.push(...mockupSizeWarnings(await mockupFiles(dir)));
   if (roleId === "sd-analyst" && projectDir) {
     const sys = await readOptional(path.join(path.resolve(projectDir), ...PROJECT_DOCS_DIR.split("/"), SYSTEM_DESIGN_FILE));
-    if (sys !== null) out.push(...systemDesignSizeWarnings(sys));
+    if (sys !== null) {
+      out.push(...systemDesignSizeWarnings(sys));
+      const sd = await readOptional(path.join(dir, "03-sd.md"));
+      if (sd !== null) out.push(...crossDocDuplicateWarnings(sd, "03-sd.md", sys, SYSTEM_DESIGN_FILE));
+    }
   }
   return out;
 }

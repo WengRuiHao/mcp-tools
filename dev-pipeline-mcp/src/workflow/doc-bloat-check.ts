@@ -117,18 +117,33 @@ function structureWarnings(text: string, p: BloatProfile): string[] {
   return out;
 }
 
-function duplicateWarnings(text: string, p: BloatProfile): string[] {
-  const seen = new Map<string, number>();
+/** 可比對重複的行（去掉清單符號與多餘空白）；表格、標題、程式碼區塊與過短的行不算。 */
+function comparableLines(text: string): string[] {
+  const out: string[] = [];
   let fenced = false;
   for (const raw of text.split(/\r\n|\r|\n/)) {
     if (/^\s*```/.test(raw)) fenced = !fenced;
     const line = raw.trim().replace(/^[-*]\s+|^\d+[.、)）]\s*/, "").replace(/\s+/g, " ");
     if (fenced || line.startsWith("|") || line.startsWith("#") || [...line].length < MIN_DUPLICATE_CHARS) continue;
-    seen.set(line, (seen.get(line) ?? 0) + 1);
+    out.push(line);
   }
+  return out;
+}
+
+function duplicateWarnings(text: string, p: BloatProfile): string[] {
+  const seen = new Map<string, number>();
+  for (const line of comparableLines(text)) seen.set(line, (seen.get(line) ?? 0) + 1);
   const dups = [...seen].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]);
   if (dups.length === 0) return [];
   return [`${p.fileName} 有 ${dups.length} 段文字重複出現（例如「${[...dups[0][0]].slice(0, 24).join("")}…」${dups[0][1]} 次）：同一件事只在一處說明，其餘用連結或刪除`];
+}
+
+/** 兩份文件之間的重複：fileName 裡有 N 行與 otherName 逐字相同；只在一處說明，其餘用連結。 */
+export function crossDocDuplicateWarnings(text: string, fileName: string, otherText: string, otherName: string): string[] {
+  const other = new Set(comparableLines(otherText));
+  const dups = [...new Set(comparableLines(text))].filter((l) => other.has(l));
+  if (dups.length === 0) return [];
+  return [`${fileName} 有 ${dups.length} 行與 ${otherName} 逐字重複（例如「${[...dups[0]].slice(0, 24).join("")}…」）：系統層說明只留在 ${otherName}，${fileName} 刪除或改成連結`];
 }
 
 /** 一份文件的篇幅警示；空陣列＝正常。 */

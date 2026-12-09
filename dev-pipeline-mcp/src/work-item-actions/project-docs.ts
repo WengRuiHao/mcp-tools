@@ -12,7 +12,7 @@ import { LEGACY_EXCEPTIONS_FILE, legacyExceptionAdditionProblem, legacyException
 import { PERMISSION_FILE, parsePermissionCodes, permissionDocProblems } from "../workflow/permission-check.js";
 import { MODULE_MAP_FILE, contractExampleProblems, glossaryProblems, interfaceChangeNotices, interfaceConditionProblems, parseContractExamples, moduleMapProblems, parseGlossary, parseModuleMap, parseScenarios, scenarioProblems } from "../module-map.js";
 import { getSection, parseSections, replaceSection, sectionSha256, singleSectionKey } from "../doc-sections.js";
-import { SYSTEM_DESIGN_FILE, systemDesignSizeWarnings } from "../system-design-size.js";
+import { SYSTEM_DESIGN_FILE, systemDesignGrowthBlock, systemDesignSizeWarnings } from "../system-design-size.js";
 import { refreshIndexDoc } from "./index-doc.js";
 import { PROJECT_DOCS_DIR, PROJECT_DOC_NAMES, ProjectDocConflictError, isProjectDocName, listProjectDocs, readProjectDoc, writeProjectDoc } from "../project-docs-store.js";
 import { WorkItemActionError, errorMessage, need, okReply, type ToolReply } from "./common.js";
@@ -69,6 +69,13 @@ async function crossRequestDocProblems(projectDir: string, content: string): Pro
 }
 
 /** 段落式寫入：只比對該段版本，合併進最新的整份文件再寫入；整份在讀寫之間被別人改過就重新合併（最多 MAX_SECTION_RETRIES 次）。 */
+/** system-design.md 已超標時不准再變大（見 systemDesignGrowthBlock）。 */
+function guardSystemDesignGrowth(filename: string, before: string, after: string): void {
+  if (filename !== SYSTEM_DESIGN_FILE) return;
+  const block = systemDesignGrowthBlock(before, after);
+  if (block) throw new WorkItemActionError(block);
+}
+
 async function writeSection(projectDir: string, filename: string, section: string, newSection: string, expected: string | undefined): Promise<{ content: string; before: string; result: Awaited<ReturnType<typeof writeProjectDoc>> }> {
   requireMarkdown(filename);
   try {
@@ -85,6 +92,7 @@ async function writeSection(projectDir: string, filename: string, section: strin
       if (expected !== sectionSha256(current)) throw new WorkItemActionError(`「## ${section}」在你讀取之後已被更新；請重新讀取該段，只重做自己的改動再寫入`, { conflict: true });
     }
     const content = replaceSection(doc.content, section, newSection);
+    guardSystemDesignGrowth(filename, doc.content, content);
     try {
       return { content, before: doc.content, result: await writeProjectDoc(projectDir, filename, content, doc.sha256 !== null ? { expectedSha256: doc.sha256 } : {}) };
     } catch (e) {
@@ -159,6 +167,7 @@ export async function handleProjectDocWrite(a: WorkItemArgs): Promise<ToolReply>
   if (a.section !== undefined) {
     ({ result, content, before } = await writeSection(projectDir, filename, a.section, a.content, a.expectedSectionSha256));
   } else {
+    if (filename === SYSTEM_DESIGN_FILE) guardSystemDesignGrowth(filename, (await readProjectDoc(projectDir, filename)).content, a.content);
     try {
       result = await writeProjectDoc(projectDir, filename, a.content, a.expectedSha256 !== undefined ? { expectedSha256: a.expectedSha256 } : {});
     } catch (e) {

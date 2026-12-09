@@ -19,3 +19,10 @@ export function systemDesignSizeWarnings(content: string): string[] {
   }
   return out;
 }
+
+/** 已超過上限的 system-design.md 不准再變大：寫入後比寫入前大且超限就回說明（要求先精簡）；縮小或維持不變一律放行，才不會卡死原本就超標的文件。 */
+export function systemDesignGrowthBlock(before: string, after: string): string | null {
+  const afterBytes = Buffer.byteLength(after, "utf-8");
+  if (afterBytes <= MAX_SYSTEM_DESIGN_BYTES || afterBytes <= Buffer.byteLength(before, "utf-8")) return null;
+  return `${SYSTEM_DESIGN_FILE} 寫入後 ${Math.ceil(afterBytes / 1024)}KB，已超過 ${MAX_SYSTEM_DESIGN_BYTES / 1024}KB 且比現有內容更大，未寫入：${TRIM_HINT}；寫入的內容必須比現有的小（或不超過上限）`;
+}
