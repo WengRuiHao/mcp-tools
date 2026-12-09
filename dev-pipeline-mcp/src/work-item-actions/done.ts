@@ -16,6 +16,7 @@ import { checkDuplicatesOnDone } from "./dup-check.js";
 import { refreshIndexDoc } from "./index-doc.js";
 import { checkFlowCoversSa } from "../workflow/flow-covers-sa-check.js";
 import { sdImplWarnings } from "./sd-impl-warnings.js";
+import { lengthWarningsFor } from "./length-warnings.js";
 import { testTraceabilityWarningsFor } from "./traceability-warnings.js";
 import { hasTechCandidates } from "../workflow/tech-stack-check.js";
 import { readOptionalText } from "./sd-impl-warnings.js";
@@ -100,6 +101,7 @@ export async function handleDone(a: WorkItemArgs): Promise<ToolReply> {
     return passProgramGates({ ...r.status, deliverable_hashes: { ...(s.deliverable_hashes ?? {}), ...upstream.hashes, [roleId]: ownHashes } }, def, roleId);
   });
   warnings.push(...(await sdImplWarnings(ctx.dir, roleId, def)));
+  warnings.push(...(await lengthWarningsFor(ctx.dir, ctx.status.project_dir, roleId)));
   warnings.push(...(await testTraceabilityWarningsFor(ctx.dir, roleId, ctx.status.high_risk === true)));
   if (roleId === "sd-analyst" || roleId === "flow-analyst") warnings.push(...checkFlowCoversSa(ctx.dir));
   const sdFile = def.artifacts.find((a) => a.id === "sd")?.file;

@@ -7,6 +7,7 @@ import { SA_ROLE_ID, decisionsAfterSa, decisionsOf, decisionsPromptSection, saDe
 import { highRiskPromptSection } from "./high-risk-prompt.js";
 import { multiModulePromptSection } from "./multi-module-prompt.js";
 import { basedOnPromptSection, basedOnReviewerSection } from "./based-on-view.js";
+import { lengthDisciplineSection } from "./length-discipline-prompt.js";
 import { loadNfrConfig } from "./nfr-load.js";
 import { nfrPromptSection } from "./nfr-prompt.js";
 import { failureModePromptSection } from "./failure-mode-prompt.js";
@@ -59,6 +60,8 @@ export async function handleRolePrompt(a: WorkItemArgs): Promise<ToolReply> {
   } catch (e) {
     throw new WorkItemActionError(errorMessage(e));
   }
+  const lengthSection = lengthDisciplineSection(roleId);
+  if (lengthSection) prompt = `${prompt}\n${lengthSection}\n`;
   if (roleId === SA_ROLE_ID) {
     const saSection = saDecisionsPromptSection(decisionsOf(ctx.status));
     if (saSection) prompt = `${prompt}\n${saSection}\n`;

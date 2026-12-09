@@ -45,6 +45,8 @@
 
 ## work_item（非 Asana 的規格先行工作項目）
 
+**文件篇幅警示（SA、SD、資料表結構文件、mockup 共用）**：`write` 回 `lengthWarnings`、角色 `done` 回 `warnings`，只警告不擋。規則見 `src/workflow/doc-bloat-check.ts`：整份過長（SD 約 48KB／每支 API 40 行加 60 行基本；SA 約 40KB／450 行；資料表結構文件約 40KB／600 行；mockup 單一 html 約 150KB）、表格儲存格過長（SD 共用方法「說明」與錯誤碼 message 約 60 字、業務邏輯每步約 100 字；資料表結構文件欄位「說明」約 60 字；SA 表格約 120 字）、標題放錯位置（理由／風險／取捨／測試策略／審查過程等）、同一段文字重複。sd-analyst `done` 時另外檢查專案層 `system-design.md` 是否超過約 24KB。SA、DB、mockup、SD 角色說明附「篇幅紀律」段落，審查員說明附「篇幅審查」（判斷是否寫太多，建議打回要求精簡）。
+
 **變更需求模式（`create` 帶 `basedOn`）**：同一個功能後來又有新增或變更需求時，開新的工作項目承接既有項目，在原文件上增修，而不是從空白重寫。
 - `basedOn` 填同專案的工作項目編號，建立時把來源的 `01-sa.md`、`03-sd.md`、`sa-images/`、`sa-mockup/`、`TableSchema/`、`flow.mmd`／`flow.png` 複製進新目錄；來源的 `02-db.sql`、`02-db.md`、`sa-notes.md` 以唯讀參考名（`02-db.inherited.sql`、`02-db.inherited.md`、`sa-notes.inherited.md`）放入；過程紀錄（impl／verify／test／evidence／status／索引）不複製。`status.based_on` 記錄承接來源、版次、承接當下各文件版本管控歷程列數與來源雜湊。
 - 版本管控歷程：承接來的列原樣保留，SA／SD 必須新增剛好一列（列數 ≤ 承接列數 + 1，且至少 + 1）；資料表結構文件與系統 ER 圖只准 + 1，沒動到的不用改。沒有 `basedOn` 時維持「同一工作項目只留一列」。

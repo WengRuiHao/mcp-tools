@@ -8,6 +8,7 @@ import { WorkItemActionError, errorMessage, need, okReply, type ToolReply } from
 import { builtinDefinition, loadEffectiveDef, loadWorkItem } from "./context.js";
 import { refreshIndexDoc } from "./index-doc.js";
 import { versionRowWarnings } from "./version-baseline.js";
+import { writeLengthWarnings } from "./length-warnings.js";
 import { recheckAfterWrite, type RecheckResult } from "./recheck.js";
 import type { WorkItemArgs } from "./schema.js";
 
@@ -58,6 +59,7 @@ export async function handleWrite(a: WorkItemArgs): Promise<ToolReply> {
     throw new WorkItemActionError(`寫入失敗：${errorMessage(e)}`);
   }
   const versionWarnings = await versionRowWarnings(ctx, filename, a.content);
+  const lengthWarnings = writeLengthWarnings(filename, a.content);
   const recheck = await tryRecheck(ctx.dir, ctx.status, filename);
   if (recheck?.ok) await recordHashes(ctx.id, ctx.dir, ctx.status, recheck.roles);
   const indexWarning = await refreshIndexDoc(ctx);
@@ -68,6 +70,7 @@ export async function handleWrite(a: WorkItemArgs): Promise<ToolReply> {
     note: "已寫入；不會自動標記完成，寫好後請用 done 交件。",
     ...(recheck ? { recheck: { ok: recheck.ok, failures: recheck.failures }, ...(recheck.ok ? {} : { warning: recheckWarning(recheck) }) } : {}),
     ...(versionWarnings.length > 0 ? { versionHistoryWarnings: versionWarnings } : {}),
+    ...(lengthWarnings.length > 0 ? { lengthWarnings } : {}),
     ...(indexWarning ? { indexWarning } : {}),
   });
 }
