@@ -27,7 +27,7 @@ process.env.FAKE_ASANA_TASKS = JSON.stringify(board);
 const store = await import("../dist/pipeline-store.js");
 const registry = await import("../dist/project-registry.js");
 await registry.registerProjectDir("P1", projectDir);
-const { filterAndLimitTickets, detectTicketNumber } = await import("../dist/ticket-list-filter.js");
+const { filterAndLimitTickets, detectTicketNumber, parseTicketNumberRule } = await import("../dist/ticket-list-filter.js");
 const { registerTicketLifecycleTools } = await import("../dist/ticket-lifecycle-tools.js");
 const { McpServer } = await import("@modelcontextprotocol/sdk/server/mcp.js");
 const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
@@ -67,6 +67,36 @@ test("pure: ticket number equality, title contains, case-insensitive", () => {
 test("detectTicketNumber prefers the 單號 field", () => {
   assert.equal(detectTicketNumber({ custom_fields: [{ name: "x", display_value: "AB-1" }, { name: "單號", display_value: "UGLT-9" }] }), "UGLT-9");
   assert.equal(detectTicketNumber({ custom_fields: [] }), null);
+});
+
+const KSB_TASK = {
+  custom_fields: [
+    { name: "問題單號", display_value: "KSB-1381" },
+    { name: "單號", display_value: "GV-1563" },
+    { name: "問題單號", display_value: "ODAS-1545" },
+  ],
+};
+
+test("detectTicketNumber with rule picks the named field, filtered by valuePattern (duplicate-named fields)", () => {
+  assert.equal(detectTicketNumber(KSB_TASK, { fieldName: "問題單號", valuePattern: "^KSB-" }), "KSB-1381");
+  assert.equal(detectTicketNumber(KSB_TASK, { fieldName: "問題單號", valuePattern: "^ODAS-" }), "ODAS-1545");
+  assert.equal(detectTicketNumber(KSB_TASK, { fieldName: "問題單號" }), "KSB-1381");
+});
+
+test("detectTicketNumber falls back to default detection when rule matches nothing or is absent", () => {
+  assert.equal(detectTicketNumber(KSB_TASK, { fieldName: "不存在的欄位" }), "GV-1563");
+  assert.equal(detectTicketNumber(KSB_TASK, { fieldName: "問題單號", valuePattern: "^XYZ-" }), "GV-1563");
+  assert.equal(detectTicketNumber(KSB_TASK), "GV-1563");
+  assert.equal(detectTicketNumber(KSB_TASK, null), "GV-1563");
+});
+
+test("parseTicketNumberRule validates input and never silently ignores bad config", () => {
+  assert.equal(parseTicketNumberRule(undefined), undefined);
+  assert.deepEqual(parseTicketNumberRule({ fieldName: "問題單號", valuePattern: "^KSB-" }), { fieldName: "問題單號", valuePattern: "^KSB-" });
+  assert.deepEqual(parseTicketNumberRule({ fieldName: "問題單號" }), { fieldName: "問題單號" });
+  assert.throws(() => parseTicketNumberRule("問題單號"), /必須是物件/);
+  assert.throws(() => parseTicketNumberRule({}), /fieldName/);
+  assert.throws(() => parseTicketNumberRule({ fieldName: "a", valuePattern: "(" }), /正規表示式/);
 });
 
 test("e2e: search by ticket number returns taskGid + number + name; other lists stay complete", async () => {

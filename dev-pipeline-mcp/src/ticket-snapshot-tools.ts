@@ -13,7 +13,8 @@ import {
 } from "./pipeline-store.js";
 import { confirmProjectDirAfterSnapshot } from "./project-dir-confirm.js";
 import { syncPendingActionsReport } from "./pending-actions-sync.js";
-import { detectTicketNumber } from "./ticket-list-filter.js";
+import { detectTicketNumber, type TicketNumberRule } from "./ticket-list-filter.js";
+import { readTicketNumberRule } from "./project-rule-files.js";
 import { textResult } from "./shared.js";
 
 const MAX_ANCESTOR_DEPTH = 10;
@@ -25,7 +26,8 @@ const MAX_ANCESTOR_DEPTH = 10;
  */
 async function fetchAndWriteTicketSnapshot(
   taskGid: string,
-  ticketNumberOverride?: string | null
+  ticketNumberOverride?: string | null,
+  ticketNumberRule?: TicketNumberRule | null
 ): Promise<{ task: any; ticketNumber: string | null; content: string }> {
   const [taskRes, commentsRes] = await Promise.all([
     callAsanaTool("asana_task", { taskGid }),
@@ -61,7 +63,7 @@ async function fetchAndWriteTicketSnapshot(
     commentsText || "(無留言)",
   ].join("\n");
 
-  const ticketNumber = ticketNumberOverride ?? detectTicketNumber(task);
+  const ticketNumber = ticketNumberOverride ?? detectTicketNumber(task, ticketNumberRule);
   return { task, ticketNumber, content };
 }
 
@@ -83,7 +85,8 @@ async function ensureSnapshotted(
     throw new Error(`任務 ${taskGid} 的父子關係層數超過 ${MAX_ANCESTOR_DEPTH} 層，可能有循環，已中止。`);
   }
 
-  const { task, ticketNumber, content } = await fetchAndWriteTicketSnapshot(taskGid, ticketNumberOverride);
+  const ticketNumberRule = (await readTicketNumberRule(projectDir)) ?? null;
+  const { task, ticketNumber, content } = await fetchAndWriteTicketSnapshot(taskGid, ticketNumberOverride, ticketNumberRule);
 
   const parentGid: string | null = task.parent?.gid ?? null;
   let parentTaskGid: string | null = null;

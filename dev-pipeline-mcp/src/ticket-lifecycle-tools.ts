@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { callAsanaTool } from "./mcp-clients.js";
 import { resolveProjectDir } from "./project-registry.js";
-import { readProjectSettings } from "./project-rule-files.js";
+import { readProjectSettings, readTicketNumberRule } from "./project-rule-files.js";
 import { evaluateAgentConfirmation, SPEC_CONFIRM_GATE_ID } from "./workflow/agent-confirm.js";
 import {
   readStatus,
@@ -109,6 +109,17 @@ export function registerTicketLifecycleTools(server: McpServer): void {
         }
       }
       const tasks: any[] = Array.isArray(board.tasks) ? board.tasks : [];
+      // 專案若指定了票號欄位（settings.json 的 ticketNumber），清單裡的 ticketNumber 也依同一規則偵測，
+      // 才會跟 get_ticket_snapshot 建的追蹤資料夾名稱一致。
+      let ticketNumberRule: Awaited<ReturnType<typeof readTicketNumberRule>> = undefined;
+      const ruleProjectDir = await resolveProjectDir(projectGid);
+      if (ruleProjectDir) {
+        try {
+          ticketNumberRule = await readTicketNumberRule(ruleProjectDir);
+        } catch (err: any) {
+          return textResult({ success: false, message: err.message }, true);
+        }
+      }
       const pipelineUserGid = await getPipelineAsanaUserGid();
       if (onlyMine && !pipelineUserGid) {
         return textResult({ success: false, message: "要求只列指派給我的票，但無法判斷目前 Asana 帳號是誰（asana_me 失敗），為避免列出不該處理的票，這次不繼續。" }, true);
@@ -188,7 +199,7 @@ export function registerTicketLifecycleTools(server: McpServer): void {
         pending.push({
           taskGid: task.gid,
           name: task.name,
-          ...(detectTicketNumber(task) ? { ticketNumber: detectTicketNumber(task) } : {}),
+          ...(detectTicketNumber(task, ticketNumberRule) ? { ticketNumber: detectTicketNumber(task, ticketNumberRule) } : {}),
           dueOn: task.due_on,
           stage: status.stage,
           ...(showAsChanged ? { contentChanged: true } : {}),

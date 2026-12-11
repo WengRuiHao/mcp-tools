@@ -25,9 +25,48 @@ export interface TicketListFilterResult<T> {
 export const TICKET_NUMBER_PATTERN = /\b\d{0,6}[A-Za-z]{1,8}-\d{1,8}\b/;
 const TICKET_NUMBER_FIELD_NAME = "單號";
 
-/** 從 Asana 任務的自訂欄位偵測業務單號：優先「單號」欄位，其次任一符合票號格式的欄位；偵測不到回 null。 */
-export function detectTicketNumber(task: any): string | null {
+/**
+ * 專案指定的票號欄位規則（`.pipeline/settings.json` 的 `ticketNumber`）：
+ * 取名稱等於 fieldName 的自訂欄位（同名欄位可有多個，全部都看），值符合 valuePattern 才算
+ * （沒寫 valuePattern 就用預設票號格式）。例如 { fieldName: "問題單號", valuePattern: "^KSB-" }。
+ */
+export interface TicketNumberRule {
+  fieldName: string;
+  valuePattern?: string;
+}
+
+/** 從專案設定的 ticketNumber 區塊解析規則；沒設定回 undefined；格式不對（含不合法 regex）丟錯，不悄悄忽略。 */
+export function parseTicketNumberRule(raw: unknown): TicketNumberRule | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  const where = ".pipeline/settings.json 的 ticketNumber";
+  if (typeof raw !== "object" || Array.isArray(raw)) throw new Error(`${where} 必須是物件，例如 { "fieldName": "問題單號", "valuePattern": "^KSB-" }`);
+  const { fieldName, valuePattern } = raw as { fieldName?: unknown; valuePattern?: unknown };
+  if (typeof fieldName !== "string" || fieldName.trim() === "") throw new Error(`${where}.fieldName 必須是非空字串（Asana 自訂欄位名稱）`);
+  if (valuePattern === undefined) return { fieldName };
+  if (typeof valuePattern !== "string" || valuePattern === "") throw new Error(`${where}.valuePattern 必須是非空字串（regex）；不需要就整個拿掉`);
+  try {
+    new RegExp(valuePattern);
+  } catch (err: any) {
+    throw new Error(`${where}.valuePattern「${valuePattern}」不是合法的正規表示式：${err?.message ?? String(err)}`);
+  }
+  return { fieldName, valuePattern };
+}
+
+/**
+ * 從 Asana 任務的自訂欄位偵測業務單號。
+ * 有帶專案規則時先依規則找（欄位名稱相符且值符合 valuePattern）；規則沒命中或沒帶規則，
+ * 退回原本邏輯：優先「單號」欄位，其次任一符合票號格式的欄位；都偵測不到回 null。
+ */
+export function detectTicketNumber(task: any, rule?: TicketNumberRule | null): string | null {
   const fields: any[] = task?.custom_fields ?? [];
+  if (rule) {
+    const valueRe = rule.valuePattern ? new RegExp(rule.valuePattern) : TICKET_NUMBER_PATTERN;
+    for (const field of fields) {
+      if (field?.name !== rule.fieldName) continue;
+      const value = field?.display_value;
+      if (typeof value === "string" && valueRe.test(value.trim())) return value.trim();
+    }
+  }
   const candidates = [...fields.filter((f) => f?.name === TICKET_NUMBER_FIELD_NAME), ...fields];
   for (const field of candidates) {
     const value = field?.display_value;

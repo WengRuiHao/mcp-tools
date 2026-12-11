@@ -1,6 +1,7 @@
 import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { readStatus } from "./pipeline-store.js";
+import { parseTicketNumberRule, type TicketNumberRule } from "./ticket-list-filter.js";
 import { snapshotIfChanged } from "./rule-history.js";
 
 /**
@@ -49,6 +50,8 @@ export async function resolveProjectDir(projectDir?: string | null, taskGid?: st
 export interface ProjectSettings {
   /** list_pending_tickets only lists tickets assigned to the account this pipeline runs as. */
   onlyAssignedToMe?: boolean;
+  /** 指定哪個 Asana 自訂欄位當票號（追蹤資料夾名稱）；沒設定走預設偵測。見 ticket-list-filter.ts 的 TicketNumberRule。 */
+  ticketNumber?: { fieldName: string; valuePattern?: string };
 }
 
 export const SETTINGS_FILE_CANDIDATES: string[] = [".pipeline/settings.json"];
@@ -62,4 +65,9 @@ export async function readProjectSettings(projectDir: string): Promise<ProjectSe
   } catch {
     throw new Error(`${found.relPath} 不是合法的 JSON，請修正後再呼叫（為避免設定壞掉時悄悄變成列出所有人的票，這次不繼續）`);
   }
+}
+
+/** 專案設定的票號欄位規則；沒設定回 undefined，設定格式不對會丟錯（見 parseTicketNumberRule）。 */
+export async function readTicketNumberRule(projectDir: string): Promise<TicketNumberRule | undefined> {
+  return parseTicketNumberRule((await readProjectSettings(projectDir)).ticketNumber);
 }
