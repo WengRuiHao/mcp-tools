@@ -658,7 +658,7 @@ export function registerTicketLifecycleTools(server: McpServer): void {
       }
 
       // 推進到 implemented：這個專案有 SD（external／self，或 self-generated 且規格已確認、非 sdNotRequired）時，
-      // 02-implementation.md 必須有「SD 對照表」與「移除邏輯說明」。查不到專案設定的票維持原有行為。
+      // 02-implementation.md 必須有「SD 對照表」。查不到專案設定的票維持原有行為。
       if (stage === "implemented") {
         const traceStatus = await readStatus(taskGid);
         const traceSasd = await sasdForStatus(traceStatus);

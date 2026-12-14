@@ -67,9 +67,6 @@ const IMPL_CONTENT = `## 重用檢查紀錄
 | SD 項目 | 程式碼位置 | 狀態 | 說明 |
 |---|---|---|---|
 | 無 | | 不適用 | 測試用 |
-
-## 移除邏輯說明
-無
 `;
 // 建一張票並寫好 01/02/03 產出，讓 advance 的證據檢查不擋。
 async function ticketAt(gid, projectGid, stage) {

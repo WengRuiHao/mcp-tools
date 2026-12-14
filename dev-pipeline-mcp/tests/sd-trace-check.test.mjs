@@ -5,15 +5,14 @@ import assert from "node:assert/strict";
 const { checkSdTrace } = await import("../dist/workflow/sd-trace-check.js");
 
 const HEAD = "| SD 項目 | 程式碼位置 | 狀態 | 說明 |\n|---|---|---|---|\n";
-const REMOVED = "\n## 移除邏輯說明\n無\n";
-const doc = (rows, tail = REMOVED) => `## SD 對照表\n${HEAD}${rows}${tail}`;
+const doc = (rows) => `## SD 對照表\n${HEAD}${rows}`;
 
-test("所有項目一致且有移除邏輯說明時通過", () => {
+test("所有項目一致時通過", () => {
   assert.deepEqual(checkSdTrace(doc("| INPUT: ZeroTaxQueryVo.exportDate | A.java:12 | 一致 | |\n"), "02"), []);
 });
 
 test("缺少 SD 對照表時擋下", () => {
-  assert.match(checkSdTrace(REMOVED, "02")[0], /缺少「## SD 對照表」/);
+  assert.match(checkSdTrace("無關內容", "02")[0], /缺少「## SD 對照表」/);
 });
 
 test("狀態不是一致或不適用時擋下", () => {
@@ -31,9 +30,4 @@ test("不適用但沒有說明時擋下", () => {
 
 test("沒有資料列時擋下", () => {
   assert.ok(checkSdTrace(doc(""), "02").some((m) => m.includes("沒有任何資料列")));
-});
-
-test("缺少移除邏輯說明時擋下", () => {
-  const out = checkSdTrace(doc("| 檢核A | A.java:1 | 一致 | |\n", ""), "02");
-  assert.ok(out.some((m) => m.includes("移除邏輯說明")));
 });
