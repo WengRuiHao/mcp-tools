@@ -658,7 +658,7 @@ export function registerTicketLifecycleTools(server: McpServer): void {
       }
 
       // 推進到 implemented：這個專案有 SD（external／self，或 self-generated 且規格已確認、非 sdNotRequired）時，
-      // 02-implementation.md 必須有「SD 對照表」。查不到專案設定的票維持原有行為。
+      // 02-implementation.md 必須有「SD 對照表」「SA 對照表」。查不到專案設定的票維持原有行為。
       if (stage === "implemented") {
         const traceStatus = await readStatus(taskGid);
         const traceSasd = await sasdForStatus(traceStatus);
@@ -667,6 +667,13 @@ export function registerTicketLifecycleTools(server: McpServer): void {
           const traceProblems = checkSdTrace((await readArtifact(taskGid, "02-implementation.md")) ?? "", "02-implementation.md");
           if (traceProblems.length > 0) {
             return textResult({ success: false, message: `這個專案有 SD，推進到 "implemented" 前必須通過 SD 對照檢查：${traceProblems.join("；")}。` }, true);
+          }
+        }
+        // SA（前端依據）：登記了真實 saRoot（非 N/A 占位）就同樣要有「SA 對照表」；本票沒有前端改動時寫一列「不適用」並說明。
+        if (traceSasd !== null && !/^N\/A/i.test(traceSasd.saRoot.trim())) {
+          const saProblems = checkSdTrace((await readArtifact(taskGid, "02-implementation.md")) ?? "", "02-implementation.md", "SA");
+          if (saProblems.length > 0) {
+            return textResult({ success: false, message: `這個專案有 SA，推進到 "implemented" 前必須通過 SA 對照檢查：${saProblems.join("；")}。` }, true);
           }
         }
       }

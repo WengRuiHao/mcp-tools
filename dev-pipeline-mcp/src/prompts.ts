@@ -173,6 +173,11 @@ const ENGINEER_REUSE_GUARD = `**重用防線（優先於上面的查重小節；
 - **SD 改版時**：原本的程式碼只要和當前版本的 SD 不符就一併改，不是只加新邏輯。同一個邏輯出現在多處（Service、Controller、前端、測試）時要全部同步，用 \`search_project_text\` 找齊。
 - 完成後自己再用 SD 原文對一遍程式碼，把「SD 沒寫但我加了」的項目拿掉。
 
+**SA 對照（專案有 SA 時，推進到 \`implemented\` 同樣由程式檢查）**：前端依 SA，做法與 SD 對照相同。
+- 動手前先把 SA 的畫面欄位名稱與順序、顯示與互動規則、檢核、流程逐項列清單，命名與文字照 SA 原文，下拉選項等取自 SA 指定的來源，不自己改寫。
+- \`02-implementation.md\` 必須有「## SA 對照表」，欄位：SA 項目（原文）｜程式碼位置（檔案:行）｜狀態（一致／不適用）｜說明。本票沒有前端改動時，寫一列狀態「不適用」並說明原因。
+- 對照範圍同樣是整段程式碼：動到的元件／頁面都要整個對一遍當前版本的 SA；SA 改版時，舊程式碼與新 SA 不符的一併改，同一邏輯多處（頁面、元件、hooks、測試）全部同步。
+
 `;
 
 function buildEngineerPrompt(testSection: string, sdMode: SdMode | null, specOrder: SpecOrder | null): string {
@@ -226,6 +231,8 @@ const VERIFIER_LINE_SELF_GENERATED = `**如果 \`sdMode\` 是 \`"self-generated"
 const VERIFIER_REUSE_GUARD = `**額外檢查「重複與重用」**：讀工程師的「## 重用檢查紀錄」「## 改動檔案」「## 重複豁免」，並用 \`read_ticket_artifact\` 讀票單目錄的 \`dup-report.md\`（重複偵測報告）；自己再抽查搜尋，確認沒有漏掉可重用的既有方法、豁免理由站得住腳。沒有正當理由的重複，判 \`FAIL\`、\`rootCause: "implementation"\`。\`03-verification.md\` 必須寫明「重複檢查結果」（偵測報告結論、豁免是否認可）。
 
 **額外檢查「SD 對照」（專案有 SD 時）**：不可只信工程師的「## SD 對照表」，要自己拿 SD 原文逐項重新對一遍程式碼：INPUT／OUTPUT 欄位名與型別名是否與 SD 一字不差、每條檢核與商業規則是否都在程式碼裡、程式碼有沒有 SD 沒寫的邏輯；SD 要求的邏輯缺漏、SD 改版後仍留著的舊邏輯、同一邏輯多處只改一處，都判 \`FAIL\`、\`rootCause: "implementation"\`。\`03-verification.md\` 必須有「## SD 對照結果」，列出你重對的項目數、發現的差異。
+
+**額外檢查「SA 對照」（專案有 SA 且本票有前端改動時）**：同樣不信工程師的「## SA 對照表」，自己拿 SA 原文逐項重對前端程式碼（欄位名稱與順序、顯示與互動規則、檢核、流程、選項來源），SA 要求的缺漏、SA 沒寫的多餘邏輯、SA 改版後殘留的舊邏輯、同一邏輯多處只改一處，都判 \`FAIL\`、\`rootCause: "implementation"\`。\`03-verification.md\` 的「## SD 對照結果」旁另列「## SA 對照結果」。
 
 `;
 

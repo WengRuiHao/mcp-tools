@@ -31,3 +31,10 @@ test("不適用但沒有說明時擋下", () => {
 test("沒有資料列時擋下", () => {
   assert.ok(checkSdTrace(doc(""), "02").some((m) => m.includes("沒有任何資料列")));
 });
+
+test("SA 對照表：缺少時擋下，齊全時通過", () => {
+  const sa = "## SA 對照表\n| SA 項目 | 程式碼位置 | 狀態 | 說明 |\n|---|---|---|---|\n| 欄位:作廢原因 | A.tsx:3 | 一致 | |\n";
+  assert.deepEqual(checkSdTrace(sa, "02", "SA"), []);
+  assert.match(checkSdTrace("x", "02", "SA")[0], /缺少「## SA 對照表」/);
+  assert.ok(checkSdTrace("## SA 對照表\n| SA 項目 | 程式碼位置 | 狀態 | 說明 |\n|---|---|---|---|\n| a | | 不適用 | |\n", "02", "SA").some((m) => m.includes("說明必填")));
+});
