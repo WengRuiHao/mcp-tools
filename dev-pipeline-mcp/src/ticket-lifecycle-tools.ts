@@ -37,6 +37,7 @@ import { buildStepPlan } from "./step-plan.js";
 import { createBoardFetcher } from "./board-cache.js";
 import { buildReportOnlyBody } from "./report-only.js";
 import { confirmProjectDirStage } from "./project-dir-confirm.js";
+import { checkSdTrace } from "./workflow/sd-trace-check.js";
 import { checkAsanaReuseGuard, DUP_REPORT_FILE } from "./workflow/asana-reuse-guard.js";
 
 const fetchBoard = createBoardFetcher({ call: callAsanaTool, now: Date.now });
@@ -652,6 +653,20 @@ export function registerTicketLifecycleTools(server: McpServer): void {
               },
               true
             );
+          }
+        }
+      }
+
+      // 推進到 implemented：這個專案有 SD（external／self，或 self-generated 且規格已確認、非 sdNotRequired）時，
+      // 02-implementation.md 必須有「SD 對照表」與「移除邏輯說明」。查不到專案設定的票維持原有行為。
+      if (stage === "implemented") {
+        const traceStatus = await readStatus(taskGid);
+        const traceSasd = await sasdForStatus(traceStatus);
+        const sdBased = traceSasd !== null && (traceSasd.sdMode === "external" || traceSasd.sdMode === "self" || (traceSasd.sdMode === "self-generated" && traceStatus.spec_confirmation?.confirmed === true && !traceStatus.spec_confirmation.sdNotRequired));
+        if (sdBased) {
+          const traceProblems = checkSdTrace((await readArtifact(taskGid, "02-implementation.md")) ?? "", "02-implementation.md");
+          if (traceProblems.length > 0) {
+            return textResult({ success: false, message: `這個專案有 SD，推進到 "implemented" 前必須通過 SD 對照檢查：${traceProblems.join("；")}。` }, true);
           }
         }
       }

@@ -166,6 +166,13 @@ const ENGINEER_REUSE_GUARD = `**重用防線（優先於上面的查重小節；
 - 重複偵測不通過且確有正當理由保留時，加「## 重複豁免」表格：檔案｜相似檔案｜理由（理由至少 4 個字元，由驗證師審查）。
 - 禁止複製貼上；禁止重寫專案已有的共用方法，要改成呼叫它。
 
+**SD 對照（專案有 SD 時，推進到 \`implemented\` 由程式檢查；不是參考，是門檻）**：
+- 動手前先把 SD 的 INPUT／OUTPUT 欄位名與型別名、每條檢核、每條商業規則逐項列成清單；命名一律用 SD 原文，不可自己換名或另建 VO／DTO。
+- \`02-implementation.md\` 必須有「## SD 對照表」markdown 表格，欄位：SD 項目（原文）｜程式碼位置（檔案:行）｜狀態（一致／不適用）｜說明。SD 每一項一列；對不上就先改程式碼，不能留「未對應」；「不適用」要說明為什麼本票不用做。
+- 必須有「## 移除邏輯說明」：自己跑 \`git diff\` 看被刪除的行，逐項說明為什麼拿掉、SD 哪裡要求；沒有刪除任何邏輯就寫「無」。SD 沒要求拿掉的邏輯不可以拿掉。
+- **SD 改版時**：先比對「舊程式碼的邏輯」與「新 SD」，列出差異（新增／修改／刪除）再動手；原本的程式碼只要和新 SD 不符就一併改，不是只加新邏輯。同一個邏輯出現在多處（Service、Controller、前端、測試）時要全部同步，用 \`search_project_text\` 找齊。
+- 完成後自己再用 SD 原文對一遍程式碼，把「SD 沒寫但我加了」的項目拿掉。
+
 `;
 
 function buildEngineerPrompt(testSection: string, sdMode: SdMode | null, specOrder: SpecOrder | null): string {
@@ -217,6 +224,8 @@ export const ENGINEER_PROMPT_NO_TESTS = buildEngineerPrompt(ENGINEER_TEST_SECTIO
 const VERIFIER_LINE_SELF_GENERATED = `**如果 \`sdMode\` 是 \`"self-generated"\`**：不管這個專案的 \`specOrder\` 是 \`"spec_first"\` 還是 \`"code_first"\`，你開始驗證時 \`read_project_sd_doc\` 讀到的內容都已經是使用者確認過的版本（\`advance_ticket_stage\` 本身會擋下沒確認就想推進到你這個階段的嘗試），可以放心拿它當作規格依據之一，不需要另外確認 \`spec_confirmation\` 的狀態。`;
 
 const VERIFIER_REUSE_GUARD = `**額外檢查「重複與重用」**：讀工程師的「## 重用檢查紀錄」「## 改動檔案」「## 重複豁免」，並用 \`read_ticket_artifact\` 讀票單目錄的 \`dup-report.md\`（重複偵測報告）；自己再抽查搜尋，確認沒有漏掉可重用的既有方法、豁免理由站得住腳。沒有正當理由的重複，判 \`FAIL\`、\`rootCause: "implementation"\`。\`03-verification.md\` 必須寫明「重複檢查結果」（偵測報告結論、豁免是否認可）。
+
+**額外檢查「SD 對照」（專案有 SD 時）**：不可只信工程師的「## SD 對照表」，要自己拿 SD 原文逐項重新對一遍程式碼：INPUT／OUTPUT 欄位名與型別名是否與 SD 一字不差、每條檢核與商業規則是否都在程式碼裡；再自己跑 \`git diff\` 看所有被刪除的行，對照工程師的「## 移除邏輯說明」，SD 沒要求卻被拿掉的邏輯、SD 改版後仍留著的舊邏輯、同一邏輯多處只改一處，都判 \`FAIL\`、\`rootCause: "implementation"\`。\`03-verification.md\` 必須有「## SD 對照結果」，列出你重對的項目數、發現的差異與刪除邏輯的審查結論。
 
 `;
 
