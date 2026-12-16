@@ -206,3 +206,53 @@ test("瀏覽器操作拋錯時回 render-failed 而非拋出", async () => {
     assert.match(res.hint, /boom/);
   } finally { removeDir(base); }
 });
+
+// 後援：Playwright 內建瀏覽器沒下載時改用本機 Chrome／Edge（findLocalBrowser）。
+function fallbackLoader(localExe) {
+  const launches = [];
+  const page = { async route() {}, async goto() {}, async setContent() {}, async addScriptTag() {}, async evaluate() {}, async screenshot() { return PNG; } };
+  const playwright = { chromium: { async launch(o) { launches.push(o); return { async newPage() { return page; }, async close() {} }; } } };
+  const loader = {
+    async loadPlaywright() { return playwright; },
+    async isBrowserInstalled() { return false; },
+    async findLocalBrowser() { return localExe; },
+    async loadMermaidScript() { return "/*mermaid*/"; },
+  };
+  return { loader, launches };
+}
+
+test("內建瀏覽器沒下載但找得到本機 Chrome：isAvailable 為 available，截圖用 executablePath 啟動", async () => {
+  const base = setup();
+  try {
+    const { loader, launches } = fallbackLoader("C:/Chrome/chrome.exe");
+    const renderer = createRenderer(loader);
+    assert.deepEqual(await renderer.isAvailable("html"), { available: true });
+    const r = await renderer.renderHtmlToPng({ baseDir: base, htmlPath: "a.html", outPath: "a.png" });
+    assert.equal(r.ok, true);
+    assert.deepEqual(launches, [{ headless: true, executablePath: "C:/Chrome/chrome.exe" }]);
+  } finally { removeDir(base); }
+});
+
+test("內建瀏覽器沒下載、本機也找不到：仍回 browser-not-installed，提示含 DEV_PIPELINE_BROWSER_PATH", async () => {
+  const { loader } = fallbackLoader(undefined);
+  const r = await createRenderer(loader).isAvailable("html");
+  assert.equal(r.available, false);
+  assert.equal(r.reason, "browser-not-installed");
+  assert.match(r.hint, /DEV_PIPELINE_BROWSER_PATH/);
+});
+
+test("findLocalBrowser 丟例外時視為找不到，不影響回報", async () => {
+  const { loader } = fallbackLoader(undefined);
+  loader.findLocalBrowser = async () => { throw new Error("boom"); };
+  assert.equal((await createRenderer(loader).isAvailable("html")).reason, "browser-not-installed");
+});
+
+test("內建瀏覽器已安裝時不帶 executablePath", async () => {
+  const base = setup();
+  try {
+    const { loader, launches } = fallbackLoader("C:/Chrome/chrome.exe");
+    loader.isBrowserInstalled = async () => true;
+    await createRenderer(loader).renderHtmlToPng({ baseDir: base, htmlPath: "a.html", outPath: "a.png" });
+    assert.deepEqual(launches, [{ headless: true }]);
+  } finally { removeDir(base); }
+});

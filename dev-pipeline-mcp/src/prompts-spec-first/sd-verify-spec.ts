@@ -15,6 +15,9 @@ export const SD_ANALYST: RoleSections = {
     "共用回應與錯誤碼：表頭固定三欄 HTTP｜code｜message，只列「呼叫這個 API 的人會收到的回應」，message 與 SA 的提示章節一致；整張表連續不空行（被空行切斷會被擋回）；不要寫說明、檢核位置、前端提示位置等解釋欄。被呼叫的下游服務內部錯誤碼、重試與分組失敗等內部機制屬系統層文件，不放這張表。表下寫回應格式。",
     "API 說明：每支 API 一節，用 --- 分隔，依範本寫 URL、METHOD、Controller／Service／Repository（各寫「檔案路徑 ── 方法名稱()」）、使用的共用方法（只寫共用方法清單裡有的名稱，沒有就寫「無」）、INPUT、業務邏輯（純業務語言的編號步驟，不寫程式呼叫鏈）、OUTPUT。INPUT「對應 DB 欄位」寫「表.欄位」時，必須是資料表結構文件裡真的有的欄位，沒有對應就寫「—」；欄位名稱與型別以資料表結構文件為準。",
     "流程圖：先用 Mermaid 寫 flow.mmd（節點用 SA 的功能名稱，含成功、失敗與例外路徑，資料存取標明資料表），用 work_item render（kind=mermaid、src=flow.mmd、out=flow.png）或 attach destDir=flow 轉成 flow.png，開啟確認完整；「## 流程圖」放 ![流程圖](flow.png)（圖片之外的文字說明可寫可不寫，系統不強制），03-sd.md 內不放 mermaid、不提 flow.mmd。流程與判斷邏輯與 flow.mmd 一致，每個步驟追得到 SA 的需求來源。前後端可同時開發時，跨前後端的共用搬移與共用檔要標明歸誰負責，避免兩邊改同一批檔案。",
+    "跨服務與共用元件：API 若呼叫另一個服務，被呼叫端那一側也要有對應規格。邏輯可被多個功能或模組共用時，另寫一份共用元件規格（work_item action=template template=shared-api，章節順序、列出全部 API、只留契約都照範本）；消費者的 SD 只寫自己傳入的參數值，以規格名稱引用（只寫名稱，不放相對路徑與超連結），並刪掉該段殘留的舊細節。共用規格存放在專案目錄 .dev-pipeline/shared-components/<元件名稱>/（與 work-items 同層，用 write_project_file 寫、read_project_file 讀；不放 project-docs，不動規格總索引），SD 內不要寫這個路徑。",
+    "範例與一致性：每支 API 在 OUTPUT 之後寫「#### 請求範例」「#### 成功回應範例」「#### 失敗回應範例」（最典型的一種），欄位從 Controller 與 DTO 讀出來寫，不憑空編，金鑰與 token 一律遮蔽；缺任一個，系統交件時會警告。外層回應格式、錯誤碼 message、HTTP 狀態都先讀程式的共用回應類別與例外處理再寫，不憑印象。呼叫端 API 的規格要和被呼叫端（共用規格）的輸入逐欄對得上：不缺必填欄位、不留已移除的欄位、參數要展開。",
+    "同步：行為或規則改了（例如逾時清理改記觸發者），同一次要同步改 SD 的業務邏輯與專案層 system-design.md。欄位或設定項目變動時，用 search_project_text 找專案內其他引用同一資料表或設定的工作項目規格（SA、SD）一起核對；交件說明列出 SA、SD、impl、impact、DB 文件各自已同步或不需同步。",
     "全文寫定案，用「選用」「視情況」「可能」「必要時」這類不確定寫法會被擋回；SD 必須自足，不指向 02-db、spec-check 等內部過程檔。",
   ],
   forbidden: [
@@ -25,7 +28,7 @@ export const SD_ANALYST: RoleSections = {
     "不可另寫獨立的分層對照表。",
   ],
   afterSubmit: ["先過程式的「SD 標準檢查」（章節與表頭、共用方法與「重用既有」的檔案方法、API 三層與 INPUT／OUTPUT、對應 DB 欄位、TableSchema 連結、禁用字詞與內部檔名等）；沒過會直接退回你，並告訴你哪裡錯。", "已 done 後重寫 03-sd.md：write 回傳有 recheck.ok 與 failures，不合格要修到通過。", "再等「SD 確認」關卡：預設由 AI 派獨立審查員審查、程式裁決，不是等人；不通過退回你修改，強制停下情況由使用者決定（AI 不可核准，仍可打回）。", "通過後進入規格驗證師。"],
-  tools: ["read_project_file、search_project_text（對照既有程式碼風格，找出可重用的共用方法與實際檔案位置）", "db_schema（核對欄位）", "瀏覽器或轉圖工具（Mermaid 轉 PNG，內建 render 不可用時）", WORK_ITEM_TOOL_HINT],
+  tools: ["read_project_file、search_project_text（對照既有程式碼風格，找出可重用的共用方法與實際檔案位置）", "write_project_file（只限寫入 .dev-pipeline/shared-components/ 的共用元件規格）", "db_schema（核對欄位）", "瀏覽器或轉圖工具（Mermaid 轉 PNG，內建 render 不可用時）", WORK_ITEM_TOOL_HINT],
 };
 
 export const SPEC_VERIFIER: RoleSections = {
@@ -41,9 +44,11 @@ export const SPEC_VERIFIER: RoleSections = {
     "檢查 SD 的「共用方法清單」：系統已檢查「重用既有」列的檔案存在、方法名出現在檔案內、說明欄至少 8 字，以及 INPUT「對應 DB 欄位」（寫成「表.欄位」時）存在於資料表文件，不用重驗。專注語意：類型正確（新建都有說明）、同一段邏輯有沒有在兩個功能各自新建、「重用既有」的簽章與行為適用（可讀該列位置的程式碼確認）、每支 API 的 Controller／Service／Repository 都有檔案與方法、使用的共用方法都在清單。不符判 FAIL，rootCause 填 sd。",
     "檢查 SA 正文沒有程式碼、SQL、類別與方法名稱、API 路徑、資料表與欄位名稱，也沒有內部檔名與「已確認的決定」空章節（客戶版）；發現判 FAIL，rootCause 填 sa。",
     "確認資料表結構文件與 ER 圖相符：程式已保證「外鍵約束」關聯對得上 SQL、ER 圖表與關聯線對得上關聯清單；但依據為「邏輯關聯」的列程式只驗格式與表、欄位存在、無法驗證真偽，請對照程式碼與 DB 交件結果的邏輯關聯清單確認該關聯在程式裡存在；既有系統另確認系統 ER 圖含既有表且「本次新增」「本次修改」標註對。不符判 FAIL，rootCause 填 db。",
+    "同步與一致性：核對 SA、SD、DB、impact 都跟上最新需求（SA 文字或畫面改過，但截圖、docx 或 SD 沒跟著改，判 FAIL）；跨服務呼叫的被呼叫端要有規格；呼叫端 API 的輸入與共用規格逐欄比對（缺必填欄位、多了已移除的欄位、參數沒展開都判 FAIL，rootCause 填 sd）；每支 API 的請求、成功、失敗範例欄位與 INPUT／OUTPUT 一致，且沒有未遮蔽的金鑰。",
+    "SD 對程式抽查：外層回應欄位、錯誤碼 message、HTTP 狀態三項，逐一對照 Controller 與共用回應類別；與程式不一致判 FAIL，rootCause 填 sd，並列出 SD 寫的與程式實際的差異。",
     "第一行寫 PASS 或 FAIL；FAIL 在 rootCause 寫出錯在 sa、db、sd、sa-text 哪一個（流程圖錯誤填 sd）並說明問題。sa-text＝SA 文字／截圖用字修正，不影響 DB／SD 設計，只退回 SA 與規格驗證師：用字不一致、措辭問題用 sa-text，需求矛盾或設計有誤才用 sa。用了 sa-text 後重新驗證，仍須完整比對全部文件。",
   ],
-  forbidden: ["不可閱讀或引用程式碼，只看規格（唯一例外有兩個：一是確認資料表結構文件中「邏輯關聯」是否真的存在，二是確認「重用既有」列指向的程式碼簽章與行為適用）。", "不可改規格，只能判定。", "有疑點不可寫 PASS。"],
+  forbidden: ["不可閱讀或引用程式碼，只看規格（唯一例外有三個：一是確認資料表結構文件中「邏輯關聯」是否真的存在，二是確認「重用既有」列指向的程式碼簽章與行為適用，三是「SD 對程式抽查」的三項）。", "不可改規格，只能判定。", "有疑點不可寫 PASS。"],
   afterSubmit: ["等「規格驗證判定」關卡：由 AI 審查員審查、程式裁決。", "PASS 才能開發；FAIL 依 rootCause 退回對應角色修正（sa-text 只退回 SA 分析師與規格驗證師），修完重新驗證。", "連續失敗 3 次後 AI 不可再判通過，改由使用者決定。"],
   tools: ["read_project_file、search_project_text（讀工作項目內的規格檔；只有確認邏輯關聯與「重用既有」適用時才讀專案程式碼）", WORK_ITEM_TOOL_HINT],
 };

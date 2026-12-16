@@ -22,6 +22,7 @@ import { hasTechCandidates } from "../workflow/tech-stack-check.js";
 import { readOptionalText } from "./sd-impl-warnings.js";
 import { nfrPendingWarnings } from "./nfr-warnings.js";
 import { interfaceConsistencyWarningsFor } from "./interface-consistency-warnings.js";
+import { sdExampleWarningsFor, staleSaImageWarningsFor } from "./spec-sync-warnings.js";
 import { hardcodedRoleWarningsFor, sensitiveLogWarningsFor } from "./hardcoded-role-warnings.js";
 import { architectureDecisionProblems } from "./architecture-decision-check.js";
 import { stackdumpWarning } from "./stackdump.js";
@@ -106,6 +107,8 @@ export async function handleDone(a: WorkItemArgs): Promise<ToolReply> {
   if (roleId === "sd-analyst" || roleId === "flow-analyst") warnings.push(...checkFlowCoversSa(ctx.dir));
   const sdFile = def.artifacts.find((a) => a.id === "sd")?.file;
   if (roleId === "sd-analyst" && sdFile) warnings.push(...(await interfaceConsistencyWarningsFor(ctx.dir, sdFile, ctx.status.project_dir, ctx.status.high_risk === true)));
+  if (roleId === "sd-analyst" && sdFile) warnings.push(...(await sdExampleWarningsFor(ctx.dir, sdFile)));
+  if (roleId === "sa-analyst") warnings.push(...(await staleSaImageWarningsFor(ctx.dir)));
   if (roleId === "sd-analyst" && sdFile) warnings.push(...(await hardcodedRoleWarningsFor(ctx.dir, sdFile, ctx.status.high_risk === true, ctx.status.project_dir)));
   const saFile = def.artifacts.find((a) => a.id === "sa")?.file;
   if (roleId === "sd-analyst" && sdFile && saFile) warnings.push(...(await sensitiveLogWarningsFor(ctx.dir, sdFile, saFile, ctx.status.high_risk === true, ctx.status.project_dir)));

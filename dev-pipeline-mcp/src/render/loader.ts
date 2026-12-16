@@ -24,6 +24,27 @@ async function isBrowserInstalled(playwright: PlaywrightLike): Promise<boolean> 
   }
 }
 
+const LOCAL_BROWSER_ENV = "DEV_PIPELINE_BROWSER_PATH";
+
+/** 各平台常見的 Chrome／Edge 安裝位置；環境變數 DEV_PIPELINE_BROWSER_PATH 優先。 */
+function localBrowserCandidates(): string[] {
+  const env = process.env;
+  const fromEnv = env[LOCAL_BROWSER_ENV] ? [env[LOCAL_BROWSER_ENV] as string] : [];
+  if (process.platform === "win32") {
+    const roots = [env["PROGRAMFILES"], env["PROGRAMFILES(X86)"], env["LOCALAPPDATA"]].filter((r): r is string => !!r);
+    const rel = [join("Google", "Chrome", "Application", "chrome.exe"), join("Microsoft", "Edge", "Application", "msedge.exe")];
+    return [...fromEnv, ...rel.flatMap((r) => roots.map((root) => join(root, r)))];
+  }
+  if (process.platform === "darwin") {
+    return [...fromEnv, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"];
+  }
+  return [...fromEnv, "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/microsoft-edge"];
+}
+
+function findLocalBrowser(): string | undefined {
+  return localBrowserCandidates().find((p) => existsSync(p));
+}
+
 /** 由 mermaid 入口往上找到套件根目錄，再讀 dist/mermaid.min.js（避開 exports 限制）。 */
 async function loadMermaidScript(): Promise<string> {
   const require = createRequire(import.meta.url);
@@ -44,5 +65,6 @@ async function loadMermaidScript(): Promise<string> {
 export const defaultRenderLoader: RenderLoader = {
   loadPlaywright,
   isBrowserInstalled,
+  findLocalBrowser,
   loadMermaidScript,
 };

@@ -137,10 +137,10 @@ test("前後端工程師依 SA／SD 並要求規格驗證 PASS", () => {
   for (const id of ["frontend-engineer", "backend-engineer"]) assert.ok(getSpecFirstRolePrompt(id).includes("spec-check.md"));
 });
 
-test("每份說明長度 800～2500 字元（標準較長的 SA 分析師、mockup 設計師、SD 分析師、前後端工程師放寬到 3500，DB 設計師（分組文件、關聯清單、ER 圖）放寬到 6500）", () => {
+test("每份說明長度 800～2500 字元（標準較長的 SA 分析師、mockup 設計師、前後端工程師放寬到 3500，SD 分析師放寬到 4500，規格驗證師放寬到 3000，DB 設計師（分組文件、關聯清單、ER 圖）放寬到 6500）", () => {
   for (const id of SPEC_FIRST_ROLE_IDS) {
     const n = getSpecFirstRolePrompt(id).length;
-    assert.ok(n >= 800 && n <= (id === "db-designer" ? 6500 : ["sa-analyst", "mockup-designer", "sd-analyst", "frontend-engineer", "backend-engineer"].includes(id) ? 3500 : 2500), `${id} 長度 ${n}`);
+    assert.ok(n >= 800 && n <= (id === "db-designer" ? 6500 : id === "sd-analyst" ? 4500 : id === "spec-verifier" ? 3000 : ["sa-analyst", "mockup-designer", "frontend-engineer", "backend-engineer"].includes(id) ? 3500 : 2500), `${id} 長度 ${n}`);
   }
 });
 

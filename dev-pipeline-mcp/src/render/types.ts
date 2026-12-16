@@ -23,7 +23,7 @@ export interface BrowserLike {
 
 export interface PlaywrightLike {
   chromium: {
-    launch(options?: { headless?: boolean }): Promise<BrowserLike>;
+    launch(options?: { headless?: boolean; executablePath?: string }): Promise<BrowserLike>;
     executablePath?(): string;
   };
 }
@@ -34,6 +34,8 @@ export interface RenderLoader {
   loadPlaywright(): Promise<PlaywrightLike>;
   /** 瀏覽器核心是否已下載。 */
   isBrowserInstalled(playwright: PlaywrightLike): Promise<boolean>;
+  /** 找本機已安裝的 Chrome 或 Edge 執行檔（Playwright 內建瀏覽器沒下載時的後援）；找不到回 undefined。選用，測試用假 loader 可不實作。 */
+  findLocalBrowser?(): string | undefined | Promise<string | undefined>;
   /** 讀取本機 mermaid 的 dist 腳本內容；沒安裝要拋錯。 */
   loadMermaidScript(): Promise<string>;
 }
@@ -67,6 +69,8 @@ export interface RenderHtmlOptions {
   baseDir: string;
   htmlPath: string;
   outPath: string;
+  /** 網址 # 後面的狀態名稱（mockup 用 #狀態名稱 切換畫面狀態）；不含 #。 */
+  hash?: string;
   width?: number;
   height?: number;
   fullPage?: boolean;

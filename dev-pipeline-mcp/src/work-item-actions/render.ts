@@ -10,6 +10,17 @@ export const ER_PNG_OUT_RE = /^TableSchema\/er\/([A-Za-z0-9_-]+)\.png$/;
 const ER_SRC_RE = /^TableSchema\/_src\/([A-Za-z0-9_-]+)\.mmd$/;
 const ER_MD_RE = /^TableSchema\/(?:[A-Za-z0-9_]+|system-er)\.md$/;
 
+const STATE_HASH_RE = /^[A-Za-z0-9_-]{1,40}$/;
+
+/** html 的 src 可帶 #狀態名稱（例如 sa-mockup/order.html#failed），拆成檔案與狀態；狀態名稱格式不合拋錯。 */
+function splitStateHash(src: string): { file: string; hash?: string } {
+  const at = src.indexOf("#");
+  if (at < 0) return { file: src };
+  const hash = src.slice(at + 1);
+  if (!STATE_HASH_RE.test(hash)) throw new WorkItemActionError(`src 的狀態名稱「${hash}」不合法：#後面只能是英數字、底線、連字號（最長 40 字），例如 sa-mockup/order.html#failed。`);
+  return { file: src.slice(0, at), hash };
+}
+
 const ATTACH_FALLBACK = "（改由 AI 用自己的瀏覽器工具截圖／轉圖後，用 work_item action=attach 存入）";
 
 /** 內建產圖：可用才渲染；不可用或渲染失敗是預期分支，回 ok:false 與 hint（不算工具錯誤），引導走 attach 流程。 */
@@ -25,7 +36,7 @@ export async function handleRender(a: WorkItemArgs, renderer: Renderer): Promise
   }
   const result =
     kind === "html"
-      ? await renderer.renderHtmlToPng({ baseDir: ctx.dir, htmlPath: src, outPath: out })
+      ? await renderer.renderHtmlToPng(((p) => ({ baseDir: ctx.dir, htmlPath: p.file, outPath: out, ...(p.hash ? { hash: p.hash } : {}) }))(splitStateHash(src)))
       : await renderer.renderMermaidToPng({ baseDir: ctx.dir, mmdPath: src, outPath: out });
   if (!result.ok) return textResult({ success: false, ok: false, reason: result.reason, hint: `${result.hint}${ATTACH_FALLBACK}` });
   return okReply({ workItemId: ctx.id, ok: true, out, bytes: result.bytes });

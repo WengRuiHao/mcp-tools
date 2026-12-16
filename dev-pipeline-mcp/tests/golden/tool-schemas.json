@@ -1733,8 +1733,8 @@
  },
  "toolCount": 43,
  "work_item": {
-  "descriptionLength": 4610,
-  "descriptionSha256": "3c4e44387d12357b2ff2ce25fd3cf60e983dfe9397ea35289dfaa8c0b046e204",
+  "descriptionLength": 4621,
+  "descriptionSha256": "d5dc6c316126633c83a066ff23730625542792ff25754f0120f20e382e1c8834",
   "inputSchema": {
    "$schema": "http://json-schema.org/draft-07/schema#",
    "additionalProperties": false,
@@ -2049,8 +2049,8 @@
      "type": "string"
     },
     "src": {
-     "descriptionLength": 20,
-     "descriptionSha256": "a955934eb2115437ec195ba603d86664d49269df608c2342cd58f4ffbe55ea18",
+     "descriptionLength": 90,
+     "descriptionSha256": "8edafc39acb8c76c3004393c5cd798208e1698882f067086bad1432710b15820",
      "type": "string"
     },
     "srcPath": {
@@ -2091,11 +2091,12 @@
      "type": "string"
     },
     "template": {
-     "descriptionLength": 184,
-     "descriptionSha256": "c9b0ef71b3fef48a1398a2896f037d113dbac258c17e68cedac491c417b1f92f",
+     "descriptionLength": 221,
+     "descriptionSha256": "ee97ca6e67ab1dd25318d97aae43499f041deceb80bd08b9e40a9981a5192c9c",
      "enum": [
       "sa",
       "sd",
+      "shared-api",
       "table-schema",
       "system-er",
       "mockup-states",

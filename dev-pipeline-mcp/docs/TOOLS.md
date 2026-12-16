@@ -47,6 +47,12 @@
 
 **文件篇幅警示（SA、SD、資料表結構文件、mockup 共用）**：`write` 回 `lengthWarnings`、角色 `done` 回 `warnings`，只警告不擋。規則見 `src/workflow/doc-bloat-check.ts`：整份過長（SD 約 48KB／每支 API 40 行加 60 行基本；SA 約 40KB／450 行；資料表結構文件約 40KB／600 行；mockup 單一 html 約 150KB）、表格儲存格過長（SD 共用方法「說明」與錯誤碼 message 約 60 字、業務邏輯每步約 100 字；資料表結構文件欄位「說明」約 60 字；SA 表格約 120 字）、標題放錯位置（理由／風險／取捨／測試策略／審查過程等）、同一段文字重複。sd-analyst `done` 時另外檢查專案層 `system-design.md` 是否超過約 24KB。SA、DB、mockup、SD 角色說明附「篇幅紀律」段落，審查員說明附「篇幅審查」（判斷是否寫太多，建議打回要求精簡）。另外：`03-sd.md` 與 `system-design.md` 有逐字重複的行時，sd-analyst `done` 會警告；`project_doc_write` 寫 `system-design.md` 時，若寫入後超過 24KB 且比現有內容更大會被擋下（縮小或不變放行）。另外：`03-sd.md` 與 `system-design.md` 有逐字重複的行時，sd-analyst `done` 會警告；`project_doc_write` 寫 `system-design.md` 時，若寫入後超過 24KB 且比現有內容更大會被擋下（縮小或不變放行）。
 
+**規格同步與共用元件（2026-12-16 回饋，見 `docs/mcp-feedback-2026-12-16.md`）**：
+- `done` 的 `warnings`（只警告不擋）：SD 交件時，每支 API 缺「請求範例／成功回應範例／失敗回應範例」任一個會點名（`src/workflow/spec-sync-check.ts`）；SA 交件時，`sa-images/` 有截圖比 `sa-mockup/` 最新 html 還舊會列出檔名，提醒重截。
+- `template` 新增 `shared-api`（共用元件規格範本）：被多個功能共用的 API 另寫一份，章節順序固定為版本管控歷程、循序圖、說明、共通格式、API 說明，只留契約。共用規格固定存放在專案目錄 `.dev-pipeline/shared-components/<元件名稱>/`（與 `work-items` 同層），用 `write_project_file`／`read_project_file` 讀寫，不放 `project-docs/`、不動規格總索引；SD 內只寫規格名稱，不寫這個路徑（SD 禁止出現 `.dev-pipeline`）。
+- `render kind=html` 的 `src` 可在檔名後加 `#狀態名稱`（例如 `sa-mockup/order.html#failed`）切換 mockup 狀態再截圖；Playwright 內建瀏覽器沒下載時自動改用本機 Chrome 或 Edge，也可用環境變數 `DEV_PIPELINE_BROWSER_PATH` 指定瀏覽器執行檔。
+- 以角色說明處理、沒有程式檢查的項目：跨服務呼叫的被呼叫端要有規格、呼叫端與共用規格輸入逐欄對照、SD 對程式（外層回應欄位、錯誤碼文字、HTTP 狀態）抽查、規則變更同步 SD 與 `system-design.md`、分派代理人時限定改檔方式並回報偏離。這些需要讀程式碼判斷，由 SD 分析師與規格驗證師負責。
+
 **變更需求模式（`create` 帶 `basedOn`）**：同一個功能後來又有新增或變更需求時，開新的工作項目承接既有項目，在原文件上增修，而不是從空白重寫。
 - `basedOn` 填同專案的工作項目編號，建立時把來源的 `01-sa.md`、`03-sd.md`、`sa-images/`、`sa-mockup/`、`TableSchema/`、`flow.mmd`／`flow.png` 複製進新目錄；來源的 `02-db.sql`、`02-db.md`、`sa-notes.md` 以唯讀參考名（`02-db.inherited.sql`、`02-db.inherited.md`、`sa-notes.inherited.md`）放入；過程紀錄（impl／verify／test／evidence／status／索引）不複製。`status.based_on` 記錄承接來源、版次、承接當下各文件版本管控歷程列數與來源雜湊。
 - 版本管控歷程：承接來的列原樣保留，SA／SD 必須新增剛好一列（列數 ≤ 承接列數 + 1，且至少 + 1）；資料表結構文件與系統 ER 圖只准 + 1，沒動到的不用改。沒有 `basedOn` 時維持「同一工作項目只留一列」。

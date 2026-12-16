@@ -30,7 +30,7 @@ const HINTS: Record<UnavailableReason, string> = {
   "playwright-not-installed":
     "尚未安裝 Playwright。請在 dev-pipeline-mcp 目錄執行 npm install playwright（選用），或改由 AI 用自己的瀏覽器工具截圖後再附上。",
   "browser-not-installed":
-    "已安裝 Playwright 但尚未下載瀏覽器核心。請執行 npx playwright install chromium，或改由 AI 自行截圖後再附上。",
+    "已安裝 Playwright 但尚未下載瀏覽器核心，本機也找不到 Chrome 或 Edge。請執行 npx playwright install chromium，或設環境變數 DEV_PIPELINE_BROWSER_PATH 指向 Chrome／Edge 執行檔，或改由 AI 自行截圖後再附上。",
   "mermaid-not-installed":
     "尚未安裝 mermaid。請在 dev-pipeline-mcp 目錄執行 npm install mermaid（選用），或改由 AI 自行把流程圖轉成 PNG 後再附上。",
 };
@@ -67,6 +67,8 @@ function buildRouteHandler(realBase: string) {
 
 interface Environment {
   playwright?: PlaywrightLike;
+  /** Playwright 內建瀏覽器沒下載時改用的本機 Chrome／Edge 執行檔。 */
+  executablePath?: string;
   script?: string;
   reason?: UnavailableReason;
 }
@@ -94,10 +96,19 @@ export function createRenderer(loader: RenderLoader = defaultRenderLoader, optio
     } catch {
       installed = false;
     }
-    if (!installed) return { reason: "browser-not-installed" };
-    if (feature === "html") return { playwright };
+    let executablePath: string | undefined;
+    if (!installed) {
+      try {
+        executablePath = await loader.findLocalBrowser?.();
+      } catch {
+        executablePath = undefined;
+      }
+      if (!executablePath) return { reason: "browser-not-installed" };
+    }
+    const launchInfo = executablePath ? { executablePath } : {};
+    if (feature === "html") return { playwright, ...launchInfo };
     try {
-      return { playwright, script: await loader.loadMermaidScript() };
+      return { playwright, ...launchInfo, script: await loader.loadMermaidScript() };
     } catch {
       return { reason: "mermaid-not-installed" };
     }
@@ -111,6 +122,7 @@ export function createRenderer(loader: RenderLoader = defaultRenderLoader, optio
   /** 開瀏覽器、擋外網、執行 draw、截圖、檢查大小並寫檔；整體受逾時限制。 */
   async function capture(
     playwright: PlaywrightLike,
+    executablePath: string | undefined,
     realBase: string,
     outPath: string,
     viewport: { width: number; height: number } | undefined,
@@ -119,7 +131,7 @@ export function createRenderer(loader: RenderLoader = defaultRenderLoader, optio
     let browser: BrowserLike | undefined;
     try {
       const work = (async (): Promise<RenderResult> => {
-        browser = await playwright.chromium.launch({ headless: true });
+        browser = await playwright.chromium.launch(executablePath ? { headless: true, executablePath } : { headless: true });
         const page = await browser.newPage(viewport ? { viewport } : undefined);
         page.setDefaultTimeout?.(timeoutMs);
         await page.route("**/*", buildRouteHandler(realBase));
@@ -164,8 +176,9 @@ export function createRenderer(loader: RenderLoader = defaultRenderLoader, optio
       return fail(reason, HINTS[reason]);
     }
     const viewport = { width: opts.width ?? DEFAULT_WIDTH, height: opts.height ?? DEFAULT_HEIGHT };
-    return capture(env.playwright, paths.realBase, paths.out, viewport, async (page) => {
-      await page.goto(pathToFileURL(paths.input).href, { timeout: timeoutMs, waitUntil: "load" });
+    return capture(env.playwright, env.executablePath, paths.realBase, paths.out, viewport, async (page) => {
+      const url = pathToFileURL(paths.input).href + (opts.hash ? `#${opts.hash}` : "");
+      await page.goto(url, { timeout: timeoutMs, waitUntil: "load" });
       return { fullPage: opts.fullPage ?? true };
     });
   }
@@ -183,7 +196,7 @@ export function createRenderer(loader: RenderLoader = defaultRenderLoader, optio
       return fail("input-too-large", "Mermaid 原始檔超過 1 MB 上限。");
     }
     const script = env.script;
-    return capture(env.playwright, paths.realBase, paths.out, undefined, async (page) => {
+    return capture(env.playwright, env.executablePath, paths.realBase, paths.out, undefined, async (page) => {
       await page.setContent(
         '<!doctype html><html><body style="margin:16px;background:#fff"><div id="c"></div></body></html>',
       );

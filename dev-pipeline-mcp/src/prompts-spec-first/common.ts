@@ -38,6 +38,7 @@ export const COMMON_RULES: readonly string[] = [
   "使用者只回答選項字母（A、AA、1）不算確認，要再問一次並引用完整原話；`by:\"human\"` 的確認與判定一律附使用者原話 `reason`。",
   "驗證師與規格驗證師要先 `done` 才能 `verdict`；`00-索引.md` 由系統產生，不可手寫；`*.stackdump` 交件前刪掉；寫檔用 Write／Edit，不用 Bash heredoc 或 PowerShell here-string（會當機）。",
   "已 `done` 的角色重寫產出檔後，看 write 回傳的 `recheck.ok` 與 `failures`，修到通過。",
+  "把獨立工作（各份文件同步、範例補寫）分派給代理人時，簡報要寫明範圍、改檔只用 Write／Edit（不用 Python 或腳本批次改檔），並要求回報發現的不一致處與有沒有偏離指定的改檔方式。",
 ];
 
 function bulletList(items: readonly string[]): string {

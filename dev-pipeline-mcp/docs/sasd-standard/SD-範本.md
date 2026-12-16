@@ -117,6 +117,28 @@
 | quantity | number | 數量 |
 | subtotal | number | 該項商品小計 |
 
+#### 請求範例
+
+```http
+GET /api/orders?start=2026-11-01&end=2026-11-30
+```
+
+#### 成功回應範例
+
+```json
+[
+  { "orderNo": "A20261103001", "orderedDate": "2026-11-03", "productName": "隨身水壺", "quantity": 2, "subtotal": 760 }
+]
+```
+
+#### 失敗回應範例
+
+HTTP 400（最典型的一種，其餘見「共用回應與錯誤碼」）
+
+```json
+{ "code": "DATE_ORDER", "message": "起日不可晚於迄日" }
+```
+
 ---
 
 ### 2. 匯出訂單 Excel
@@ -148,3 +170,27 @@
 
 #### OUTPUT
 HTTP 200，Excel 檔案。欄位：訂單編號、下單日期、商品名稱、數量、金額（數值，千分位）。
+
+#### 請求範例
+
+```http
+GET /api/orders/export?start=2026-11-01&end=2026-11-30
+```
+
+#### 成功回應範例
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+Content-Disposition: attachment; filename*=UTF-8''%E8%A8%82%E5%96%AE_2026-11-01_2026-11-30.xlsx
+```
+
+回應本文為 Excel 檔案。
+
+#### 失敗回應範例
+
+HTTP 413（最典型的一種，其餘見「共用回應與錯誤碼」）
+
+```json
+{ "code": "TOO_MANY_ROWS", "message": "匯出筆數超過 10000 列，未產生檔案，請縮小日期區間後再試" }
+```

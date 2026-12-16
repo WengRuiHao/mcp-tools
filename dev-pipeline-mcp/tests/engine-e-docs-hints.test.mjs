@@ -86,7 +86,7 @@ test("說明書：寫腳本用 Write、SD 標明共用檔歸屬、窄螢幕、�
   assert.match(getSpecFirstRolePrompt("spec-verifier"), /impact\.md 可能過期/);
   for (const id of SPEC_FIRST_ROLE_IDS) {
     const n = getSpecFirstRolePrompt(id).length;
-    const max = id === "db-designer" ? 6500 : ["sa-analyst", "mockup-designer", "sd-analyst", "frontend-engineer", "backend-engineer"].includes(id) ? 3500 : 2500;
+    const max = id === "db-designer" ? 6500 : id === "sd-analyst" ? 4500 : id === "spec-verifier" ? 3000 : ["sa-analyst", "mockup-designer", "frontend-engineer", "backend-engineer"].includes(id) ? 3500 : 2500;
     assert.ok(n <= max, `${id} 長度 ${n}`);
   }
 });
