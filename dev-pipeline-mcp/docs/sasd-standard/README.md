@@ -6,6 +6,7 @@
 | 檔案 | 用途 |
 |---|---|
 | SA-範本.md、SA-範本.docx | SA（客戶版）的樣子；docx 是由 md 轉出的 Word 版 |
+| SA-空白範本.docx | 空白 Word 版型：由實際交付的 SA 去除公司名稱、logo、截圖與內容後的版型（保留樣式、頁首頁尾、章節與表格表頭），章節內以「（…）」標示填寫提示；目錄需在 Word 內按右鍵更新功能變數。非 work_item template 可取的文字範本，直接複製此檔使用 |
 | SD-範本.md | SD（自足版）的樣子 |
 | 資料表結構文件-範本.md | 資料表結構文件（分組：有關聯的表同一份，單獨的表各一份；內含 orders_master 加 orders_detail 同組、members 單表兩份文件） |
 | 系統ER圖-範本.md | 系統 ER 圖文件（TableSchema/system-er.md）的樣子 |
