@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { WorkItemActionError, need, okReply, type ToolReply } from "./common.js";
@@ -15,14 +15,17 @@ export const TEMPLATE_FILES = {
   "er-source": "er-src/orders_master.mmd",
   "system-er-source": "er-src/system-er.mmd",
 } as const;
-export type TemplateName = keyof typeof TEMPLATE_FILES;
-export const TEMPLATE_NAMES = Object.keys(TEMPLATE_FILES) as TemplateName[];
+/** 二進位範本：不回傳全文，只回傳引擎端的檔案路徑與大小，由呼叫端複製使用。 */
+export const BINARY_TEMPLATE_FILES = { "sa-docx": "SA-空白範本.docx" } as const;
+export type TemplateName = keyof typeof TEMPLATE_FILES | keyof typeof BINARY_TEMPLATE_FILES;
+export const TEMPLATE_NAMES = [...Object.keys(TEMPLATE_FILES), ...Object.keys(BINARY_TEMPLATE_FILES)] as TemplateName[];
 
 const STANDARD_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "docs", "sasd-standard");
 
 /** 取範本全文：範本是已通過各項檢查的合格樣本，照結構改寫內容即可。 */
 export async function handleTemplate(a: WorkItemArgs): Promise<ToolReply> {
   const { template } = need("template", a, ["template"]);
+  if (template === "sa-docx") return binaryTemplateReply(template, BINARY_TEMPLATE_FILES[template]);
   const file = TEMPLATE_FILES[template];
   if (!file) throw new WorkItemActionError(`未知的範本「${template}」，可用：${TEMPLATE_NAMES.join("、")}`);
   let content: string;
@@ -36,4 +39,15 @@ export async function handleTemplate(a: WorkItemArgs): Promise<ToolReply> {
   const sharedNote = template === "shared-api" ? " 共用元件規格存放在專案目錄 .dev-pipeline/shared-components/<元件名稱>/（與 work-items 同層，用 write_project_file 寫入），不放 project-docs，不動規格總索引；引用它的 SD 只寫規格名稱，不寫這個路徑。" : "";
   const saNote = template === "sa" ? " 同一張截圖不可引用兩次，每個畫面狀態要有自己的截圖；附圖前要實際打開確認圖與旁邊文字一致。" : "";
   return okReply({ template, content, note: `這是已通過系統檢查的合格樣本：照它的章節、表頭與格式，把內容換成這次需求。${sdNote}${sharedNote}${versionNote}${saNote}` });
+}
+
+async function binaryTemplateReply(template: string, file: string): Promise<ToolReply> {
+  const filePath = path.join(STANDARD_DIR, file);
+  let size: number;
+  try {
+    size = (await stat(filePath)).size;
+  } catch {
+    throw new WorkItemActionError(`讀不到範本檔「${file}」（引擎安裝不完整）；請回報給維護者。`);
+  }
+  return okReply({ template, path: filePath, sizeBytes: size, note: "這是 Word 二進位檔，不回傳全文：請用檔案工具把它複製到目標位置（不要直接修改此路徑的原檔），再依 SA 標準填寫內容。範本已去除公司資訊、logo 與截圖，目錄需在 Word 內更新功能變數。" });
 }

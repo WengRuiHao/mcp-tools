@@ -1733,8 +1733,8 @@
  },
  "toolCount": 43,
  "work_item": {
-  "descriptionLength": 4621,
-  "descriptionSha256": "d5dc6c316126633c83a066ff23730625542792ff25754f0120f20e382e1c8834",
+  "descriptionLength": 4672,
+  "descriptionSha256": "55a5f80f0f6e414c34ab2ebf5390f4c2b57a2d6417fbf71ad9bc409e7314b643",
   "inputSchema": {
    "$schema": "http://json-schema.org/draft-07/schema#",
    "additionalProperties": false,
@@ -2091,8 +2091,8 @@
      "type": "string"
     },
     "template": {
-     "descriptionLength": 221,
-     "descriptionSha256": "ee97ca6e67ab1dd25318d97aae43499f041deceb80bd08b9e40a9981a5192c9c",
+     "descriptionLength": 260,
+     "descriptionSha256": "84fde2426098f71785eba33a8246cc7e347f184905938588e07cd4b707620a25",
      "enum": [
       "sa",
       "sd",
@@ -2101,7 +2101,8 @@
       "system-er",
       "mockup-states",
       "er-source",
-      "system-er-source"
+      "system-er-source",
+      "sa-docx"
      ],
      "type": "string"
     },

@@ -1,3 +1,4 @@
+import fs from "node:fs";
 // 第二批（重跑問題 68～74）：範本改由引擎動作取得、擋回訊息附固定格式範例、get 提示上游文件可能過期、說明書新增句子與長度。
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
@@ -22,6 +23,16 @@ test("template 動作：取回 SA／SD 等範本全文，缺名稱被擋", async
   }
   assert.equal((await env.call({ action: "template", template: "sd" })).json.content, SD_TEMPLATE());
   assert.equal((await env.call({ action: "template" })).isError, true);
+});
+
+test("template 動作：sa-docx 回傳 Word 範本的路徑與大小，不回傳全文", async () => {
+  const r = await env.call({ action: "template", template: "sa-docx" });
+  assert.equal(r.isError, false, r.text);
+  assert.ok(r.json.path.endsWith("SA-空白範本.docx"));
+  assert.ok(r.json.sizeBytes > 1000);
+  assert.equal(r.json.content, undefined);
+  const head = fs.readFileSync(r.json.path).subarray(0, 2).toString("latin1");
+  assert.equal(head, "PK");
 });
 
 test("說明書不再指向專案相對的 docs/sasd-standard，改指引取範本動作", () => {
