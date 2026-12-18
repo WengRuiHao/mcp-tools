@@ -12,7 +12,7 @@
 | er/ | 範本引用的 ER 圖 PNG（模組圖 orders_master.png、members.png，系統圖 system-er.png；路徑相對於文件）。由 er-src/ 的 Mermaid erDiagram 來源以 mermaid（npm，本機 mermaid.min.js）實際渲染後截圖，是 Mermaid 實際轉出；members.png 是單表文件的模組 ER 圖，只有 members 一張表、沒有關聯線 |
 | er-src/ | ER 圖的 Mermaid 來源（orders_master.mmd、members.mmd、system-er.mmd）：內部檔，不交付、不放進任何文件；work_item action=template template=er-source／system-er-source 可取得 |
 | flow.mmd、flow.png | SD 範本的流程圖：flow.mmd 是 Mermaid 來源（內部檔），flow.png 是轉出的圖片，SD 的「## 流程圖」只引用 flow.png |
-| mockup-狀態切換範例.html | 可切換狀態的 mockup 範例（「查詢」與「匯出 Excel」並排、進頁面與改日期不自動查詢；含卡片外的「本次變更說明」與示範控制面板，日期欄位用固定「年-月-日」格式的文字欄位），所有狀態共用同一組日期（預設 2026-11-01～2026-11-11）與同一組訂單資料；用網址 #狀態名稱 切換 |
+| mockup-狀態切換範例.html | 可切換狀態的 mockup 範例（「查詢」與「匯出 Excel」並排、進頁面與改日期不自動查詢；「本次變更說明」與示範控制面板收進左下角小按鈕的浮動面板（不佔頁面版位，整頁不出現外層捲軸），網址狀態加 -clean 後綴（如 #normal-clean）可隱藏說明供 SA 截圖，日期欄位用固定「年-月-日」格式的文字欄位），所有狀態共用同一組日期（預設 2026-11-01～2026-11-11）與同一組訂單資料；用網址 #狀態名稱 切換 |
 | sa-images/ | 範本引用的 13 張畫面截圖（尚未查詢、已查詢、查詢處理中、日期三種檢核、查詢失敗、查詢沒有訂單、匯出處理中、匯出成功、匯出沒有訂單、匯出超過 10000 列、匯出失敗）。由 mockup 以 Edge 無頭模式只截 #page 正式畫面區域（不含說明與示範面板，2 倍解析度），路徑相對於文件 |
 | tools/md2docx.py | md 轉 Word 的原型（python-docx，支援圖片、表格、標題） |
 

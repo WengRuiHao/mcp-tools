@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>我的訂單（查詢與匯出 Excel 狀態示範）</title>
 <style>
+html,body{height:100%;overflow:hidden} /* 最外層頁面不捲動；捲動只發生在 .scroller（有側欄時，側欄與內容區各自 overflow:auto） */
 body{margin:0;background:#f5f7fa;color:#1f2937;font:15px/1.6 "Microsoft JhengHei",sans-serif}
+.scroller{height:100vh;overflow:auto}
 .wrap{max-width:760px;margin:24px auto;background:#fff;border-radius:10px;padding:24px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
 .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;color:#475569}
 .msg{display:none;margin:0 0 14px;padding:10px 14px;border-radius:6px;font-size:14px}
@@ -26,12 +28,16 @@ th,td{padding:8px;border-bottom:1px solid #e5e7eb;text-align:left}
 th{background:#f1f5f9}
 td:last-child,th:last-child,td.num,th.num{text-align:right}
 td.guide{text-align:center;color:#64748b;padding:28px 8px}
-/* 以下為說明用區塊，放在頁面卡片外，不屬於正式畫面 */
-.notes{max-width:760px;margin:24px auto 0;padding:12px 24px;background:#f5f3ff;border:1px solid #c4b5fd;border-radius:10px;font-size:13px;box-sizing:border-box}
+/* 以下為說明用區塊：收進左下角小按鈕的浮動面板，不佔頁面版位、不屬於正式畫面 */
+#protobtn{position:fixed;left:12px;bottom:10px;z-index:30;padding:6px 12px;border:1px solid #c4b5fd;border-radius:999px;background:#f5f3ff;color:#4c1d95;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+#proto{position:fixed;left:12px;bottom:48px;z-index:30;width:min(560px,calc(100vw - 28px));max-height:calc(100vh - 80px);overflow:auto;display:none;background:#fff;border:1px solid #c4b5fd;border-radius:10px;padding:10px;box-shadow:0 8px 28px rgba(0,0,0,.22)}
+#proto.show{display:block}
+.clean #proto,.clean #protobtn{display:none!important} /* 網址狀態加 -clean（例如 #normal-clean）：SA 截圖用，隱藏說明按鈕與面板 */
+.notes{margin:0 0 10px;padding:12px 24px;background:#f5f3ff;border:1px solid #c4b5fd;border-radius:10px;font-size:13px;box-sizing:border-box}
 .notes h2{font-size:14px;margin:0 0 4px}
 .notes ul{margin:0;padding-left:20px}
 .notes li{margin:2px 0}
-.demo{max-width:760px;margin:0 auto 24px;padding:14px 24px;background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;font-size:13px;box-sizing:border-box;overflow-wrap:anywhere}
+.demo{margin:0;padding:14px 24px;background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;font-size:13px;box-sizing:border-box;overflow-wrap:anywhere}
 .demo h2{font-size:14px;margin:0 0 6px}
 .demo .row{margin-top:10px}
 .demo .row>span.t{display:block;margin-bottom:4px}
@@ -40,21 +46,13 @@ td.guide{text-align:center;color:#64748b;padding:28px 8px}
 .demo label{display:inline-flex;align-items:center;gap:4px}
 .overlay{display:none;max-width:760px;margin:24px auto;background:#fff;border-radius:10px;padding:24px;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.08)}
 </style>
+<script>if(/-clean$/.test(location.hash))document.documentElement.classList.add('clean');</script>
 </head>
 <body data-demo-states="initial,normal,loading,success,failed,empty,date-required,date-order,date-range,export-loading,export-success,export-failed,export-empty,export-over-limit,unauth">
+<div class="scroller">
 <section id="unauth" class="overlay" role="alert">
   <p>尚未登入或登入已失效，正在前往登入頁……</p>
   <p><a href="#initial">（示範）重新登入後回到我的訂單</a></p>
-</section>
-<section class="notes" id="notes" aria-label="本次變更說明">
-  <h2>本次變更說明</h2>
-  <ul>
-    <li>新增：「查詢」按鈕（與「匯出 Excel」並排）</li>
-    <li>新增：「匯出 Excel」按鈕</li>
-    <li>日期欄位（起日、迄日）採瀏覽器原生日期選擇器（input type=date），之後 SA 截圖用同一型態</li>
-    <li>既有行為變更：進入頁面不再自動查詢，改為先顯示「尚未查詢」</li>
-    <li>既有行為變更：改起日或迄日不再自動查詢，改為按「查詢」才查；改日期後列表保留上次查詢結果</li>
-  </ul>
 </section>
 <main class="wrap" id="page">
   <div class="top"><span>會員：王小明</span><button id="logout" class="link" type="button">登出</button></div>
@@ -72,7 +70,20 @@ td.guide{text-align:center;color:#64748b;padding:28px 8px}
     <tbody id="rows"></tbody>
   </table>
 </main>
+</div>
 
+<button id="protobtn" type="button">原型說明／示範面板</button>
+<div id="proto">
+<section class="notes" id="notes" aria-label="本次變更說明">
+  <h2>本次變更說明</h2>
+  <ul>
+    <li>新增：「查詢」按鈕（與「匯出 Excel」並排）</li>
+    <li>新增：「匯出 Excel」按鈕</li>
+    <li>日期欄位（起日、迄日）採瀏覽器原生日期選擇器（input type=date），之後 SA 截圖用同一型態</li>
+    <li>既有行為變更：進入頁面不再自動查詢，改為先顯示「尚未查詢」</li>
+    <li>既有行為變更：改起日或迄日不再自動查詢，改為按「查詢」才查；改日期後列表保留上次查詢結果</li>
+  </ul>
+</section>
 <aside class="demo" id="demo">
   <h2>示範用控制面板</h2>
   <div class="row"><span class="t">切換狀態：</span>
@@ -95,8 +106,8 @@ td.guide{text-align:center;color:#64748b;padding:28px 8px}
       <label><input type="radio" name="xsim" value="unauth"> 登入失效</label>
     </div>
   </div>
-  <div class="row"><div class="opts"><label><input type="checkbox" id="marks" checked> 顯示上方「本次變更說明」</label></div></div>
 </aside>
+</div>
 
 <script>
 (function () {
@@ -199,7 +210,7 @@ td.guide{text-align:center;color:#64748b;padding:28px 8px}
   startEl.addEventListener('input', onDateChange);
   endEl.addEventListener('input', onDateChange);
   $('logout').addEventListener('click', function () { go('unauth'); });
-  $('marks').addEventListener('change', function () { $('notes').style.display = this.checked ? '' : 'none'; });
+  $('protobtn').addEventListener('click', function () { $('proto').classList.toggle('show'); });
 
   function setDates(s, e) { startEl.value = s; endEl.value = e; onDateChange(); }
   function reset() {
@@ -210,7 +221,8 @@ td.guide{text-align:center;color:#64748b;padding:28px 8px}
     setDates(DEFAULT_START, DEFAULT_END);
   }
   function queried(s, e) { renderRows(inRange(s, e)); }
-  function go(name) { if (location.hash === '#' + name) apply(name); else location.hash = '#' + name; }
+  function stateOf() { return location.hash.slice(1).replace(/-clean$/, ''); } // 狀態名稱去掉 -clean 後綴再比對
+  function go(name) { if (stateOf() === name) apply(name); else location.hash = '#' + name; }
   function apply(name) {
     reset();
     switch (name) {
@@ -232,8 +244,8 @@ td.guide{text-align:center;color:#64748b;padding:28px 8px}
       default: break; // initial：尚未查詢
     }
   }
-  window.addEventListener('hashchange', function () { apply(location.hash.slice(1)); });
-  apply(location.hash.slice(1));
+  window.addEventListener('hashchange', function () { apply(stateOf()); });
+  apply(stateOf());
 })();
 </script>
 </body>
